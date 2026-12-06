@@ -3,6 +3,7 @@ const { randomUUID, timingSafeEqual } = require("node:crypto");
 const API_URL = "https://app.bunnypagamentos.com/api/v1/cashin";
 const PAYMENT_PREFIX = "bunny-payment:";
 const PAYMENT_ATTEMPT_PREFIX = "bunny-payment-attempt:";
+const PAYMENT_STORE_NAME = "bunny-payment-orders";
 const WEBHOOK_PREFIX = "bunny-webhook:";
 
 function jsonResponse(statusCode, value) {
@@ -145,10 +146,45 @@ async function updatePaymentAttempt(store, key, attempt, update) {
   }
 }
 
+function redactStorageErrorText(value, env) {
+  let text = String(value || "");
+  const secrets = [
+    env.NETLIFY_BLOBS_API_TOKEN,
+    env.BUNNY_API_KEY,
+    env.BUNNY_WEBHOOK_TOKEN,
+    env.BUNNY_POSTBACK_URL,
+  ].filter((secret) => typeof secret === "string" && secret.length > 0);
+
+  for (const secret of secrets) {
+    text = text.split(secret).join("[REDACTED]");
+  }
+
+  return text.replace(/(Bearer\s+)[^\s,;]+/gi, "$1[REDACTED]");
+}
+
+function safeStorageErrorDetails(error, env) {
+  const stack = error && typeof error.stack === "string"
+    ? error.stack.split(/\r?\n/).slice(0, 4).join("\n")
+    : "";
+  return {
+    errorName: error && typeof error.name === "string" ? error.name : "Error",
+    errorMessage: redactStorageErrorText(error && error.message, env),
+    errorStack: redactStorageErrorText(stack, env),
+  };
+}
+
 function createPaymentStoreGetter({ getStore, env = process.env }) {
   return async function getPaymentStore(event) {
-    const siteID = event && event.headers && event.headers["x-nf-site-id"];
+    const headers = event && event.headers;
+    const siteID = headers && headers["x-nf-site-id"];
+    const siteIDDefined = typeof siteID === "string" && Boolean(siteID.trim());
     const token = env.NETLIFY_BLOBS_API_TOKEN;
+
+    console.info("[Bunny Pay] Netlify site ID header status.", {
+      siteIDHeaderPresent: Boolean(headers && Object.prototype.hasOwnProperty.call(headers, "x-nf-site-id")),
+      siteIDLength: typeof siteID === "string" ? siteID.length : 0,
+      siteIDState: siteIDDefined ? "defined" : "empty",
+    });
 
     if (typeof siteID !== "string" || !siteID.trim()) {
       const error = new Error("Netlify did not provide the site ID.");
@@ -162,7 +198,7 @@ function createPaymentStoreGetter({ getStore, env = process.env }) {
     }
 
     return getStore({
-      name: "bunny-payment-orders",
+      name: PAYMENT_STORE_NAME,
       siteID,
       token,
       consistency: "strong",
@@ -213,12 +249,29 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
       created_at: new Date().toISOString(),
     };
     let store;
+    let storageStage = "getStore";
     try {
+      console.info("[Bunny Pay] Storage preflight started.", {
+        stage: storageStage,
+        connectLambdaExecuted: false,
+        storeName: PAYMENT_STORE_NAME,
+      });
       store = await getStore(event);
+      storageStage = "setJSON CREATING";
+      console.info("[Bunny Pay] Storage attempt write started.", {
+        stage: storageStage,
+        connectLambdaExecuted: false,
+        storeName: PAYMENT_STORE_NAME,
+      });
       const saved = await store.setJSON(attemptKey, attempt, { onlyIfNew: true });
       if (!saved.modified) throw new Error("Could not persist payment attempt.");
     } catch (error) {
-      console.error("[Bunny Pay] Não foi possível preparar o armazenamento.", error.name || "Error");
+      console.error("[Bunny Pay] Não foi possível preparar o armazenamento.", {
+        stage: storageStage,
+        connectLambdaExecuted: false,
+        storeName: PAYMENT_STORE_NAME,
+        ...safeStorageErrorDetails(error, env),
+      });
       return jsonResponse(503, { error: "Não foi possível registrar o pagamento. Tente novamente." });
     }
 
@@ -372,5 +425,6 @@ module.exports = {
   createPaymentHandlers,
   createPaymentStoreGetter,
   amountInCents,
+  safeStorageErrorDetails,
   safeEqual,
 };

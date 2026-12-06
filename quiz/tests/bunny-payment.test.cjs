@@ -4,6 +4,7 @@ const {
   API_URL,
   createPaymentHandlers,
   createPaymentStoreGetter,
+  safeStorageErrorDetails,
 } = require("../netlify/lib/bunny-payment-core");
 
 class MemoryStore {
@@ -123,6 +124,49 @@ test("payment store rejects missing API credentials", async () => {
     { name: "MissingNetlifyBlobsApiTokenError" },
   );
   assert.equal(getStoreCalled, false);
+});
+
+test("payment store logs site ID header state and length without its value", async () => {
+  const logs = [];
+  const originalInfo = console.info;
+  console.info = (...args) => logs.push(args);
+
+  const getPaymentStore = createPaymentStoreGetter({
+    getStore: () => ({}),
+    env: { NETLIFY_BLOBS_API_TOKEN: "test-netlify-api-token" },
+  });
+
+  try {
+    await getPaymentStore({ headers: { "x-nf-site-id": "test-site-id" } });
+    await assert.rejects(getPaymentStore({ headers: {} }), {
+      name: "MissingNetlifySiteIdError",
+    });
+  } finally {
+    console.info = originalInfo;
+  }
+
+  const headerLogs = logs
+    .filter(([message]) => message === "[Bunny Pay] Netlify site ID header status.")
+    .map(([, details]) => details);
+
+  assert.deepEqual(headerLogs, [
+    { siteIDHeaderPresent: true, siteIDLength: 12, siteIDState: "defined" },
+    { siteIDHeaderPresent: false, siteIDLength: 0, siteIDState: "empty" },
+  ]);
+  assert.doesNotMatch(JSON.stringify(headerLogs), /test-site-id/);
+});
+
+test("storage error diagnostics redact credentials and limit stack output", () => {
+  const secret = "test-netlify-api-token";
+  const details = safeStorageErrorDetails(
+    new Error(`Request failed with Bearer ${secret}`),
+    { NETLIFY_BLOBS_API_TOKEN: secret },
+  );
+
+  assert.equal(details.errorName, "Error");
+  assert.equal(details.errorMessage, "Request failed with Bearer [REDACTED]");
+  assert.doesNotMatch(details.errorStack, new RegExp(secret));
+  assert.ok(details.errorStack.split(/\r?\n/).length <= 4);
 });
 
 test("cash-in sends Bunny Pay fields server-side and stores a pending order", async () => {
