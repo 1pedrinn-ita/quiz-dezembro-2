@@ -5,7 +5,7 @@ const {
 } = require("../lib/bunny-payment-core");
 
 const getPaymentStore = createPaymentStoreGetter({
-  getStore: async (options) => {
+  getStore: async (options, onGetStoreStart) => {
     console.info("[Bunny Pay] Blobs SDK import started.", {
       stage: "import @netlify/blobs",
       connectLambdaExecuted: false,
@@ -19,6 +19,7 @@ const getPaymentStore = createPaymentStoreGetter({
       storeName: options.name,
       mode: "api",
     });
+    if (typeof onGetStoreStart === "function") onGetStoreStart();
     return getStore(options);
   },
 });

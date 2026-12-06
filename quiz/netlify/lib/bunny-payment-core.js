@@ -146,13 +146,14 @@ async function updatePaymentAttempt(store, key, attempt, update) {
   }
 }
 
-function redactStorageErrorText(value, env) {
+function redactStorageErrorText(value, env, additionalSecrets = []) {
   let text = String(value || "");
   const secrets = [
     env.NETLIFY_BLOBS_API_TOKEN,
     env.BUNNY_API_KEY,
     env.BUNNY_WEBHOOK_TOKEN,
     env.BUNNY_POSTBACK_URL,
+    ...additionalSecrets,
   ].filter((secret) => typeof secret === "string" && secret.length > 0);
 
   for (const secret of secrets) {
@@ -162,14 +163,14 @@ function redactStorageErrorText(value, env) {
   return text.replace(/(Bearer\s+)[^\s,;]+/gi, "$1[REDACTED]");
 }
 
-function safeStorageErrorDetails(error, env) {
+function safeStorageErrorDetails(error, env, additionalSecrets = []) {
   const stack = error && typeof error.stack === "string"
     ? error.stack.split(/\r?\n/).slice(0, 4).join("\n")
     : "";
   return {
     errorName: error && typeof error.name === "string" ? error.name : "Error",
-    errorMessage: redactStorageErrorText(error && error.message, env),
-    errorStack: redactStorageErrorText(stack, env),
+    errorMessage: redactStorageErrorText(error && error.message, env, additionalSecrets),
+    errorStack: redactStorageErrorText(stack, env, additionalSecrets),
   };
 }
 
@@ -186,7 +187,7 @@ function siteIDHeaderDiagnostics(event) {
 }
 
 function createPaymentStoreGetter({ getStore, env = process.env }) {
-  return async function getPaymentStore(event) {
+  return async function getPaymentStore(event, onGetStoreStart) {
     const headers = event && event.headers;
     const siteID = headers && headers["x-nf-site-id"];
     const token = env.NETLIFY_BLOBS_API_TOKEN;
@@ -209,7 +210,7 @@ function createPaymentStoreGetter({ getStore, env = process.env }) {
       siteID,
       token,
       consistency: "strong",
-    });
+    }, onGetStoreStart);
   };
 }
 
@@ -217,6 +218,29 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
   async function createTransaction(event) {
     if (event.httpMethod !== "POST") {
       return jsonResponse(405, { error: "Método não permitido." });
+    }
+
+    const query = event.queryStringParameters || {};
+    if (query["blobs-diagnostic"] === "2") {
+      let getStoreStarted = false;
+      try {
+        const store = await getStore(event, () => {
+          getStoreStarted = true;
+        });
+        return jsonResponse(200, {
+          getStoreStarted,
+          storeReturned: Boolean(store),
+        });
+      } catch (error) {
+        const siteID = event.headers && event.headers["x-nf-site-id"];
+        const details = safeStorageErrorDetails(error, env, [siteID]);
+        return jsonResponse(200, {
+          getStoreStarted,
+          storeReturned: false,
+          errorMessage: details.errorMessage,
+          stack: details.errorStack,
+        });
+      }
     }
 
     const apiKey = env.BUNNY_API_KEY;
