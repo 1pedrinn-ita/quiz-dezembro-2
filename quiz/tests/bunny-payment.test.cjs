@@ -7,6 +7,8 @@ const {
   safeStorageErrorDetails,
   siteIDHeaderDiagnostics,
 } = require("../netlify/lib/bunny-payment-core");
+const DEFAULT_MAIN_OFFER = "main-gratis-none";
+const DEFAULT_MAIN_VALUE = 97.9;
 
 class MemoryStore {
   constructor(events = []) {
@@ -43,7 +45,7 @@ class MemoryStore {
 }
 
 function harness(
-  apiReply = { id: "tx-123", pix: "pix-copy-string", value: 13.05, status: "PENDING", acquirer_used: "mock" },
+  apiReply = { id: "tx-123", pix: "pix-copy-string", value: DEFAULT_MAIN_VALUE, status: "PENDING", acquirer_used: "mock" },
   { getStore } = {},
 ) {
   const events = [];
@@ -171,12 +173,18 @@ test("storage error diagnostics redact credentials and limit stack output", () =
   assert.ok(details.errorStack.split(/\r?\n/).length <= 4);
 });
 
-test("cash-in sends Bunny Pay fields server-side and stores a pending order", async () => {
-  const h = harness();
+test("cash-in maps the main offer identifier to its server price", async () => {
+  const h = harness({
+    id: "tx-main",
+    pix: "pix-copy-string",
+    value: 156.15,
+    status: "PENDING",
+    acquirer_used: "mock",
+  });
   const result = await h.handlers.createTransaction(post({
     nome: "Cliente Teste",
     cpf: "123.456.789-01",
-    valor: 13.05,
+    offerId: "main-expresso-bump1-bump2",
     device: "ios",
   }));
 
@@ -192,14 +200,51 @@ test("cash-in sends Bunny Pay fields server-side and stores a pending order", as
   const body = JSON.parse(h.requests[0].options.body);
   assert.equal(body.cpf, "12345678901");
   assert.equal(body.device, "ios");
-  assert.equal(body.descricao, "Pedido via PIX");
+  assert.equal(body.valor, 156.15);
+  assert.equal(body.descricao, "Pedido principal");
   assert.match(body.postback, /^https:\/\//);
   assert.equal(JSON.parse(result.body).status, "PENDING");
-  assert.equal(h.store.values.get("bunny-payment:tx-123").data.order_status, "waiting_payment");
+  assert.equal(h.store.values.get("bunny-payment:tx-main").data.value, 156.15);
+  assert.equal(h.store.values.get("bunny-payment:tx-main").data.order_status, "waiting_payment");
   assert.equal(
     [...h.store.values.keys()].some((key) => key.startsWith("bunny-payment-attempt:")),
     false,
   );
+});
+
+test("cash-in rejects client prices and unknown main offers", async (t) => {
+  for (const body of [
+    { offerId: DEFAULT_MAIN_OFFER, valor: 0.01 },
+    { offerId: "main-invalid" },
+    { offerId: "toString" },
+    { valor: DEFAULT_MAIN_VALUE },
+  ]) {
+    await t.test(JSON.stringify(body), async () => {
+      const h = harness();
+      const result = await h.handlers.createTransaction(post({
+        nome: "Cliente Teste",
+        cpf: "12345678901",
+        ...body,
+      }));
+
+      assert.equal(result.statusCode, 400);
+      assert.equal(h.requests.length, 0);
+    });
+  }
+});
+
+test("cash-in rejects a Bunny response whose amount differs from the server offer", async () => {
+  const h = harness();
+  const result = await h.handlers.createTransaction(post({
+    nome: "Cliente Teste",
+    cpf: "12345678901",
+    offerId: "main-expresso-none",
+  }));
+
+  assert.equal(result.statusCode, 502);
+  assert.equal(h.store.values.has("bunny-payment:tx-123"), false);
+  const attemptKey = [...h.store.values.keys()].find((key) => key.startsWith("bunny-payment-attempt:"));
+  assert.equal(h.store.values.get(attemptKey).data.status, "INVALID_RESPONSE");
 });
 
 test("cash-in does not call Bunny if the storage preflight fails", async () => {
@@ -211,7 +256,7 @@ test("cash-in does not call Bunny if the storage preflight fails", async () => {
   const result = await h.handlers.createTransaction(post({
     nome: "Cliente Teste",
     cpf: "12345678901",
-    valor: 13.05,
+    offerId: DEFAULT_MAIN_OFFER,
     device: "web",
   }));
 
@@ -221,18 +266,18 @@ test("cash-in does not call Bunny if the storage preflight fails", async () => {
 
 test("webhook requires the shared token and ignores non-paid events", async () => {
   const h = harness();
-  const denied = await h.handlers.receiveWebhook(post({ event: "transaction.paid", transaction_id: "tx-123", status: "PAID", amount: 13.05 }, "wrong"));
+  const denied = await h.handlers.receiveWebhook(post({ event: "transaction.paid", transaction_id: "tx-123", status: "PAID", amount: DEFAULT_MAIN_VALUE }, "wrong"));
   assert.equal(denied.statusCode, 401);
 
-  const pending = await h.handlers.receiveWebhook(post({ event: "transaction.pending", transaction_id: "tx-123", status: "PENDING", amount: 13.05 }, h.token));
+  const pending = await h.handlers.receiveWebhook(post({ event: "transaction.pending", transaction_id: "tx-123", status: "PENDING", amount: DEFAULT_MAIN_VALUE }, h.token));
   assert.equal(pending.statusCode, 200);
   assert.equal(h.store.writes, 0);
 });
 
 test("paid webhook validates amount and updates the transaction once", async () => {
   const h = harness();
-  await h.handlers.createTransaction(post({ nome: "Cliente Teste", cpf: "12345678901", valor: 13.05, device: "web" }));
-  const paidEvent = { event: "transaction.paid", transaction_id: "tx-123", status: "PAID", amount: 13.05, acquirer: "mock" };
+  await h.handlers.createTransaction(post({ nome: "Cliente Teste", cpf: "12345678901", offerId: DEFAULT_MAIN_OFFER, device: "web" }));
+  const paidEvent = { event: "transaction.paid", transaction_id: "tx-123", status: "PAID", amount: DEFAULT_MAIN_VALUE, acquirer: "mock" };
   const before = h.store.writes;
 
   const first = await h.handlers.receiveWebhook(post(paidEvent, h.token));
@@ -246,7 +291,7 @@ test("paid webhook validates amount and updates the transaction once", async () 
 
 test("amount mismatch is never recorded as paid", async () => {
   const h = harness();
-  await h.handlers.createTransaction(post({ nome: "Cliente Teste", cpf: "12345678901", valor: 13.05, device: "web" }));
+  await h.handlers.createTransaction(post({ nome: "Cliente Teste", cpf: "12345678901", offerId: DEFAULT_MAIN_OFFER, device: "web" }));
   const result = await h.handlers.receiveWebhook(post({
     event: "transaction.paid", transaction_id: "tx-123", status: "PAID", amount: 1.00,
   }, h.token));
@@ -257,11 +302,11 @@ test("amount mismatch is never recorded as paid", async () => {
 
 test("a paid webhook arriving before the cash-in record is reconciled", async () => {
   const h = harness();
-  const event = { event: "transaction.paid", transaction_id: "tx-123", status: "PAID", amount: 13.05, acquirer: "mock" };
+  const event = { event: "transaction.paid", transaction_id: "tx-123", status: "PAID", amount: DEFAULT_MAIN_VALUE, acquirer: "mock" };
   const webhook = await h.handlers.receiveWebhook(post(event, h.token));
   assert.equal(webhook.statusCode, 200);
 
-  const created = await h.handlers.createTransaction(post({ nome: "Cliente Teste", cpf: "12345678901", valor: 13.05, device: "web" }));
+  const created = await h.handlers.createTransaction(post({ nome: "Cliente Teste", cpf: "12345678901", offerId: DEFAULT_MAIN_OFFER, device: "web" }));
   assert.equal(created.statusCode, 200);
   assert.equal(h.store.values.get("bunny-payment:tx-123").data.order_status, "paid");
   assert.equal(h.store.values.has("bunny-webhook:tx-123"), false);

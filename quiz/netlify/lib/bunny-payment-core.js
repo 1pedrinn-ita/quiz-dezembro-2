@@ -5,6 +5,24 @@ const PAYMENT_PREFIX = "bunny-payment:";
 const PAYMENT_ATTEMPT_PREFIX = "bunny-payment-attempt:";
 const PAYMENT_STORE_NAME = "bunny-payment-orders";
 const WEBHOOK_PREFIX = "bunny-webhook:";
+const MAIN_OFFERS = Object.freeze({
+  "main-gratis-none": 97.9,
+  "main-gratis-bump1": 117.8,
+  "main-gratis-bump2": 127.8,
+  "main-gratis-bump3": 127.8,
+  "main-gratis-bump1-bump2": 147.7,
+  "main-gratis-bump1-bump3": 147.7,
+  "main-gratis-bump2-bump3": 157.7,
+  "main-gratis-bump1-bump2-bump3": 177.6,
+  "main-expresso-none": 106.35,
+  "main-expresso-bump1": 126.25,
+  "main-expresso-bump2": 136.25,
+  "main-expresso-bump3": 136.25,
+  "main-expresso-bump1-bump2": 156.15,
+  "main-expresso-bump1-bump3": 156.15,
+  "main-expresso-bump2-bump3": 166.15,
+  "main-expresso-bump1-bump2-bump3": 186.05,
+});
 
 function jsonResponse(statusCode, value) {
   return {
@@ -238,15 +256,21 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
 
     const nome = typeof payload.nome === "string" ? payload.nome.trim() : "";
     const cpf = typeof payload.cpf === "string" ? payload.cpf.replace(/\D/g, "") : "";
-    const valor = amountInCents(payload.valor) === null ? null : Number(payload.valor);
+    if (Object.prototype.hasOwnProperty.call(payload, "valor")) {
+      return jsonResponse(400, { error: "Envie o identificador da oferta, não o valor." });
+    }
+
+    const offerId = payload.offerId;
+    const valor = typeof offerId === "string"
+      && Object.prototype.hasOwnProperty.call(MAIN_OFFERS, offerId)
+      ? MAIN_OFFERS[offerId]
+      : null;
     const device = ["android", "ios", "web"].includes(payload.device) ? payload.device : "web";
-    const descricao = typeof payload.descricao === "string" && payload.descricao.trim()
-      ? payload.descricao.trim().slice(0, 120)
-      : "Pedido via PIX";
+    const descricao = "Pedido principal";
 
     if (nome.length < 3) return jsonResponse(400, { error: "Nome inválido." });
     if (!/^\d{11}$/.test(cpf)) return jsonResponse(400, { error: "CPF inválido." });
-    if (valor === null) return jsonResponse(400, { error: "Valor inválido." });
+    if (valor === null) return jsonResponse(400, { error: "Identificador de oferta inválido." });
 
     const requestId = randomUUID();
     const attemptKey = `${PAYMENT_ATTEMPT_PREFIX}${requestId}`;
@@ -318,13 +342,13 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
     const transactionId = data && data.id != null ? String(data.id) : "";
     const pix = data && typeof data.pix === "string" ? data.pix.trim() : "";
     const valueInCents = amountInCents(data && data.value);
-    if (!transactionId || !pix || valueInCents === null) {
-      console.error("[Bunny Pay] Resposta incompleta ao criar transação.");
+    if (!transactionId || !pix || valueInCents === null || valueInCents !== amountInCents(valor)) {
+      console.error("[Bunny Pay] Resposta incompleta ou valor divergente ao criar transação.");
       await updatePaymentAttempt(store, attemptKey, attempt, {
         status: "INVALID_RESPONSE",
         transaction_id: transactionId || null,
       });
-      return jsonResponse(502, { error: "Resposta incompleta ao gerar o PIX." });
+      return jsonResponse(502, { error: "Resposta inválida ao gerar o PIX." });
     }
 
     try {
