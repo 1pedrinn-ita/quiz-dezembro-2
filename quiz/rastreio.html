@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Rastreamento</title>
+    <style>
+      body {
+        align-items: center;
+        background: #f5f7fa;
+        color: #172033;
+        display: flex;
+        font-family: system-ui, sans-serif;
+        justify-content: center;
+        margin: 0;
+        min-height: 100vh;
+        padding: 24px;
+      }
+
+      main {
+        background: white;
+        border-radius: 12px;
+        max-width: 480px;
+        padding: 32px;
+        text-align: center;
+        width: 100%;
+      }
+
+      code {
+        display: block;
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin-top: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Rastreamento</h1>
+      <p id="tracking-status" role="status">Carregando o codigo do pedido...</p>
+      <code id="tracking-code" hidden></code>
+    </main>
+    <script>
+      const statusElement = document.getElementById("tracking-status");
+      const codeElement = document.getElementById("tracking-code");
+
+      try {
+        const savedOrder = sessionStorage.getItem("olympikus-pedido");
+        const order = savedOrder ? JSON.parse(savedOrder) : null;
+        const trackingCode = order && typeof order.codigoRastreio === "string"
+          ? order.codigoRastreio.trim()
+          : "";
+
+        if (trackingCode) {
+          statusElement.textContent = "Codigo do pedido:";
+          codeElement.textContent = trackingCode;
+          codeElement.hidden = false;
+          sessionStorage.removeItem("olympikus-order-id");
+        } else {
+          statusElement.textContent = "Codigo do pedido nao encontrado nesta sessao.";
+        }
+      } catch (error) {
+        console.error(
+          "[Tracking] Failed to read saved order.",
+          error && typeof error.name === "string" ? error.name : "Error",
+        );
+        statusElement.textContent = "Nao foi possivel ler o pedido salvo nesta sessao.";
+      }
+    </script>
+  </body>
+</html>

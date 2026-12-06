@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#135b9e">
+    <title>Pedido confirmado — Todos por Eles</title>
+    <style>
+      :root { color-scheme: light; font-family: Inter, system-ui, sans-serif; color: #172033; background: #f0f4f8; }
+      * { box-sizing: border-box; }
+      body { min-height: 100vh; margin: 0; padding: 24px; display: grid; place-items: center; }
+      main { width: min(100%, 520px); padding: 36px; border: 1px solid #dce5ee; border-radius: 20px; background: white; box-shadow: 0 18px 55px #17324d18; text-align: center; }
+      .badge { width: 64px; height: 64px; margin: 0 auto 20px; display: grid; place-items: center; border-radius: 50%; background: #e8f5e9; color: #238343; font-size: 34px; }
+      h1 { margin: 0; color: #135b9e; font-size: clamp(24px, 6vw, 32px); }
+      p { color: #526174; line-height: 1.6; }
+      #order-reference { color: #172033; font-weight: 700; overflow-wrap: anywhere; }
+      #continue { display: inline-flex; min-height: 50px; margin-top: 12px; padding: 0 24px; align-items: center; justify-content: center; border-radius: 999px; background: #135b9e; color: white; font-weight: 800; text-decoration: none; }
+      #continue:hover { background: #0f4b82; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div id="confirmation-icon" class="badge" aria-hidden="true">✓</div>
+      <h1 id="page-title">Conferindo o pagamento</h1>
+      <p id="page-message" role="status" aria-live="polite">A confirmação está sendo consultada com segurança.</p>
+      <p id="order-reference" hidden></p>
+      <a id="continue" href="/upsells/nf/" hidden>Continuar</a>
+    </main>
+    <script>
+      (() => {
+        const title = document.querySelector("#page-title");
+        const message = document.querySelector("#page-message");
+        const reference = document.querySelector("#order-reference");
+        const button = document.querySelector("#continue");
+        const params = new URLSearchParams(window.location.search);
+        const transactionId = params.get("order");
+
+        function fail(text) {
+          title.textContent = "Não foi possível confirmar o pedido";
+          message.textContent = text;
+          document.querySelector("#confirmation-icon").textContent = "!";
+          button.href = "/checkout";
+          button.textContent = "Voltar ao checkout";
+          button.hidden = false;
+        }
+
+        async function confirm() {
+          if (!transactionId || transactionId.length > 200) {
+            fail("O identificador do pagamento não foi encontrado nesta sessão.");
+            return;
+          }
+
+          let order;
+          try {
+            order = JSON.parse(sessionStorage.getItem("olympikus-pedido") || "null");
+          } catch {
+            fail("Não foi possível recuperar os dados deste pedido neste navegador.");
+            return;
+          }
+          if (!order || order.transactionId !== transactionId) {
+            fail("Este pedido não corresponde ao pagamento salvo nesta sessão.");
+            return;
+          }
+
+          try {
+            const query = new URLSearchParams({ transaction_id: transactionId });
+            const response = await fetch(`/.netlify/functions/bunny-cashin?${query}`, {
+              cache: "no-store",
+              credentials: "same-origin",
+            });
+            const status = await response.json();
+            if (!response.ok || status.order_status !== "paid") {
+              fail("O pagamento ainda não foi confirmado. Aguarde alguns instantes e tente novamente.");
+              return;
+            }
+          } catch {
+            fail("Não foi possível consultar a confirmação agora. Tente novamente em instantes.");
+            return;
+          }
+
+          order.status = "paid";
+          try { sessionStorage.setItem("olympikus-pedido", JSON.stringify(order)); } catch { /* The payment was confirmed on the server. */ }
+          title.textContent = "Pagamento confirmado!";
+          message.textContent = "Seu pedido foi confirmado. Você será encaminhado para as próximas etapas.";
+          reference.textContent = `Pedido ${order.numero || transactionId}`;
+          reference.hidden = false;
+          const next = new URLSearchParams({ order: transactionId });
+          button.href = `/upsells/nf/?${next}`;
+          button.hidden = false;
+          window.setTimeout(() => window.location.assign(button.href), 1800);
+        }
+
+        confirm();
+      })();
+    </script>
+  </body>
+</html>

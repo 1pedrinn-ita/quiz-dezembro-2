@@ -1,4 +1,4 @@
-const { randomUUID, timingSafeEqual } = require("node:crypto");
+const { createHash, timingSafeEqual } = require("node:crypto");
 
 const API_URL = "https://app.bunnypagamentos.com/api/v1/cashin";
 const PAYMENT_PREFIX = "bunny-payment:";
@@ -23,6 +23,10 @@ const MAIN_OFFERS = Object.freeze({
   "main-expresso-bump2-bump3": 166.15,
   "main-expresso-bump1-bump2-bump3": 186.05,
 });
+const UPSELLS = {
+  nf: { value: 24.15, description: "Upsell NF" },
+  delivery: { value: 13.05, description: "Upsell entrega prioritária" },
+};
 
 function jsonResponse(statusCode, value) {
   return {
@@ -233,6 +237,31 @@ function createPaymentStoreGetter({ getStore, env = process.env }) {
 }
 
 function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env }) {
+  async function getTransactionStatus(event) {
+    if (event.httpMethod !== "GET") {
+      return jsonResponse(405, { error: "Método não permitido." });
+    }
+
+    const transactionId = event.queryStringParameters && event.queryStringParameters.transaction_id;
+    if (typeof transactionId !== "string" || !transactionId.trim() || transactionId.length > 200) {
+      return jsonResponse(400, { error: "Identificador do pagamento inválido." });
+    }
+
+    try {
+      const store = await getStore(event);
+      const entry = await findPayment(store, transactionId);
+      if (!entry) return jsonResponse(404, { error: "Pagamento não encontrado." });
+      return jsonResponse(200, {
+        id: transactionId,
+        status: entry.data.status,
+        order_status: entry.data.order_status,
+      });
+    } catch (error) {
+      console.error("[Bunny Pay] Falha ao consultar o pagamento.", error.name || "Error");
+      return jsonResponse(503, { error: "Não foi possível consultar o pagamento." });
+    }
+  }
+
   async function createTransaction(event) {
     if (event.httpMethod !== "POST") {
       return jsonResponse(405, { error: "Método não permitido." });
@@ -256,26 +285,66 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
 
     const nome = typeof payload.nome === "string" ? payload.nome.trim() : "";
     const cpf = typeof payload.cpf === "string" ? payload.cpf.replace(/\D/g, "") : "";
+    const orderId = typeof payload.orderId === "string" ? payload.orderId.trim() : "";
+    const parentTransactionId = typeof payload.parentTransactionId === "string"
+      ? payload.parentTransactionId.trim()
+      : "";
     if (Object.prototype.hasOwnProperty.call(payload, "valor")) {
       return jsonResponse(400, { error: "Envie o identificador da oferta, não o valor." });
     }
 
+    const hasUpsell = Object.prototype.hasOwnProperty.call(payload, "upsell");
+    const hasMainOffer = Object.prototype.hasOwnProperty.call(payload, "offerId");
+    if (hasUpsell === hasMainOffer) {
+      return jsonResponse(400, { error: "Informe um único identificador de oferta." });
+    }
+
+    const upsellKey = payload.upsell;
+    const upsell = typeof upsellKey === "string"
+      && Object.prototype.hasOwnProperty.call(UPSELLS, upsellKey)
+      ? UPSELLS[upsellKey]
+      : null;
     const offerId = payload.offerId;
-    const valor = typeof offerId === "string"
+    const mainOfferValue = typeof offerId === "string"
       && Object.prototype.hasOwnProperty.call(MAIN_OFFERS, offerId)
       ? MAIN_OFFERS[offerId]
       : null;
+
+    if (hasUpsell && !upsell) {
+      return jsonResponse(400, { error: "Tipo de upsell inválido." });
+    }
+    if (hasMainOffer && mainOfferValue === null) {
+      return jsonResponse(400, { error: "Identificador de oferta inválido." });
+    }
+
+    const valor = upsell ? upsell.value : mainOfferValue;
     const device = ["android", "ios", "web"].includes(payload.device) ? payload.device : "web";
-    const descricao = "Pedido principal";
+    const descricao = upsell
+      ? upsell.description
+      : "Pedido principal";
 
     if (nome.length < 3) return jsonResponse(400, { error: "Nome inválido." });
     if (!/^\d{11}$/.test(cpf)) return jsonResponse(400, { error: "CPF inválido." });
-    if (valor === null) return jsonResponse(400, { error: "Identificador de oferta inválido." });
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)) {
+      return jsonResponse(400, { error: "Identificador do pedido inválido." });
+    }
+    if (upsell && (!parentTransactionId || parentTransactionId.length > 200)) {
+      return jsonResponse(400, { error: "Pedido principal inválido para este adicional." });
+    }
+    if (!upsell && Object.prototype.hasOwnProperty.call(payload, "parentTransactionId")) {
+      return jsonResponse(400, { error: "Pedido principal inesperado." });
+    }
+    if (valor === null) return jsonResponse(400, { error: "Valor inválido." });
 
-    const requestId = randomUUID();
-    const attemptKey = `${PAYMENT_ATTEMPT_PREFIX}${requestId}`;
+    const offerKey = upsell ? `upsell:${upsellKey}` : `main:${offerId}`;
+    const idempotencyId = createHash("sha256")
+      .update(`${orderId}:${offerKey}`)
+      .digest("hex");
+    const attemptKey = `${PAYMENT_ATTEMPT_PREFIX}${idempotencyId}`;
     const attempt = {
-      request_id: requestId,
+      order_id: orderId,
+      offer_key: offerKey,
+      idempotency_id: idempotencyId,
       status: "CREATING",
       value: valor,
       created_at: new Date().toISOString(),
@@ -289,6 +358,12 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
         storeName: PAYMENT_STORE_NAME,
       });
       store = await getStore(event);
+      if (upsell) {
+        const parent = await findPayment(store, parentTransactionId);
+        if (!parent || parent.data.status !== "PAID" || parent.data.order_id !== orderId) {
+          return jsonResponse(403, { error: "O pagamento principal não foi confirmado para este pedido." });
+        }
+      }
       storageStage = "setJSON CREATING";
       console.info("[Bunny Pay] Storage attempt write started.", {
         stage: storageStage,
@@ -296,7 +371,46 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
         storeName: PAYMENT_STORE_NAME,
       });
       const saved = await store.setJSON(attemptKey, attempt, { onlyIfNew: true });
-      if (!saved.modified) throw new Error("Could not persist payment attempt.");
+      if (!saved.modified) {
+        const previous = await store.getWithMetadata(attemptKey, {
+          consistency: "strong",
+          type: "json",
+        });
+        if (previous && previous.data && previous.data.status === "COMPLETED" && previous.data.response) {
+          return jsonResponse(200, previous.data.response);
+        }
+        if (previous && previous.data && previous.data.status === "TRANSACTION_CREATED" && previous.data.response) {
+          const responseData = previous.data.response;
+          const payment = {
+            transaction_id: responseData.id,
+            order_id: orderId,
+            status: "PENDING",
+            order_status: "waiting_payment",
+            value: responseData.value,
+            acquirer_used: responseData.acquirer_used,
+            created_at: previous.data.created_at,
+          };
+          try {
+            const savedPayment = await store.setJSON(`${PAYMENT_PREFIX}${responseData.id}`, payment, { onlyIfNew: true });
+            if (!savedPayment.modified && !(await findPayment(store, responseData.id))) {
+              throw new Error("Could not persist recovered payment state.");
+            }
+            await reconcileOrphan(store, responseData.id, responseData.value);
+            await store.setJSON(attemptKey, {
+              ...previous.data,
+              status: "COMPLETED",
+              updated_at: new Date().toISOString(),
+            });
+            return jsonResponse(200, responseData);
+          } catch (error) {
+            console.error("[Bunny Pay] Não foi possível recuperar uma transação criada.", error.name || "Error");
+            return jsonResponse(503, { error: "O PIX foi criado, mas não foi possível concluir o registro. Contate o suporte antes de tentar novamente." });
+          }
+        }
+        return jsonResponse(409, {
+          error: "Este pedido já tem uma solicitação de pagamento em andamento. Aguarde a confirmação antes de tentar novamente.",
+        });
+      }
     } catch (error) {
       console.error("[Bunny Pay] Não foi possível preparar o armazenamento.", {
         stage: storageStage,
@@ -351,9 +465,23 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
       return jsonResponse(502, { error: "Resposta inválida ao gerar o PIX." });
     }
 
+    const responseData = {
+      id: transactionId,
+      pix,
+      value: valueInCents / 100,
+      status: "PENDING",
+      acquirer_used: typeof data.acquirer_used === "string" ? data.acquirer_used : null,
+    };
+    await updatePaymentAttempt(store, attemptKey, attempt, {
+      status: "TRANSACTION_CREATED",
+      transaction_id: transactionId,
+      response: responseData,
+    });
+
     try {
       const payment = {
         transaction_id: transactionId,
+        order_id: orderId,
         status: "PENDING",
         order_status: "waiting_payment",
         value: valueInCents / 100,
@@ -366,28 +494,23 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
         if (!existing) throw new Error("Could not persist payment state.");
       }
       await reconcileOrphan(store, transactionId, payment.value);
+      await updatePaymentAttempt(store, attemptKey, attempt, {
+        status: "COMPLETED",
+        transaction_id: transactionId,
+        response: responseData,
+      });
     } catch (error) {
       await updatePaymentAttempt(store, attemptKey, attempt, {
-        status: "PERSISTENCE_ERROR",
+        status: "TRANSACTION_CREATED",
         transaction_id: transactionId,
+        response: responseData,
+        persistence_error: error.name || "Error",
       });
       console.error("[Bunny Pay] Não foi possível registrar a transação.", error.name || "Error");
       return jsonResponse(503, { error: "Não foi possível registrar o pagamento. Tente novamente." });
     }
 
-    try {
-      await store.delete(attemptKey);
-    } catch (error) {
-      console.error("[Bunny Pay] Não foi possível limpar a tentativa de pagamento.", error.name || "Error");
-    }
-
-    return jsonResponse(200, {
-      id: transactionId,
-      pix,
-      value: valueInCents / 100,
-      status: "PENDING",
-      acquirer_used: typeof data.acquirer_used === "string" ? data.acquirer_used : null,
-    });
+    return jsonResponse(200, responseData);
   }
 
   async function receiveWebhook(event) {
@@ -449,7 +572,7 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
     }
   }
 
-  return { createTransaction, receiveWebhook };
+  return { createTransaction, getTransactionStatus, receiveWebhook };
 }
 
 module.exports = {

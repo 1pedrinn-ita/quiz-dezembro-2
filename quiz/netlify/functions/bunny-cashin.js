@@ -25,5 +25,8 @@ const getPaymentStore = createPaymentStoreGetter({
 const handlers = createPaymentHandlers({ getStore: getPaymentStore });
 
 exports.handler = async (event) => {
+  if (event.httpMethod === "GET") {
+    return handlers.getTransactionStatus(event);
+  }
   return handlers.createTransaction(event);
 };
