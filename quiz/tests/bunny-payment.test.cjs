@@ -234,6 +234,59 @@ test("Blobs diagnostic 2 returns redacted error details if getStore fails", asyn
   assert.equal(h.requests.length, 0);
 });
 
+test("Blobs diagnostic 3 writes only a temporary diagnostic key", async () => {
+  const h = harness();
+  const result = await h.handlers.createTransaction({
+    httpMethod: "POST",
+    queryStringParameters: { "blobs-diagnostic": "3" },
+    headers: { "x-nf-site-id": "sensitive-test-site-id" },
+    body: "not-json",
+  });
+  const body = JSON.parse(result.body);
+  const write = h.store.setCalls[0];
+
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(body, {
+    setJSONStarted: true,
+    setJSONSuccess: true,
+    error: null,
+  });
+  assert.deepEqual(h.events, ["getStore", "store:set"]);
+  assert.equal(h.requests.length, 0);
+  assert.match(write.key, /^diagnostic-test-\d+-[0-9a-f-]{36}$/);
+  assert.equal(write.data.diagnostic, "blobs-write-test");
+  assert.equal(typeof write.data.timestamp, "number");
+  assert.deepEqual(write.options, { onlyIfNew: true });
+});
+
+test("Blobs diagnostic 3 returns redacted write errors without calling Bunny", async () => {
+  const h = harness(undefined, {
+    getStore: async () => ({
+      setJSON: async () => {
+        throw new Error("Write failed with server-only-netlify-test-token sensitive-test-site-id");
+      },
+    }),
+  });
+  const result = await h.handlers.createTransaction({
+    httpMethod: "POST",
+    queryStringParameters: { "blobs-diagnostic": "3" },
+    headers: { "x-nf-site-id": "sensitive-test-site-id" },
+    body: "not-json",
+  });
+  const body = JSON.parse(result.body);
+
+  assert.equal(result.statusCode, 200);
+  assert.equal(body.setJSONStarted, true);
+  assert.equal(body.setJSONSuccess, false);
+  assert.equal(
+    body.error.message,
+    "Write failed with [REDACTED] [REDACTED]",
+  );
+  assert.ok(body.error.stack.split(/\r?\n/).length <= 4);
+  assert.doesNotMatch(result.body, /sensitive-test-site-id|server-only-netlify-test-token/);
+  assert.equal(h.requests.length, 0);
+});
+
 test("storage error diagnostics redact credentials and limit stack output", () => {
   const secret = "test-netlify-api-token";
   const details = safeStorageErrorDetails(

@@ -243,6 +243,40 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
       }
     }
 
+    if (query["blobs-diagnostic"] === "3") {
+      let setJSONStarted = false;
+      try {
+        const store = await getStore(event);
+        const timestamp = Date.now();
+        const diagnosticKey = `diagnostic-test-${timestamp}-${randomUUID()}`;
+        setJSONStarted = true;
+        const result = await store.setJSON(
+          diagnosticKey,
+          { diagnostic: "blobs-write-test", timestamp },
+          { onlyIfNew: true },
+        );
+        if (!result || !result.modified) {
+          throw new Error("Diagnostic write was not created.");
+        }
+        return jsonResponse(200, {
+          setJSONStarted,
+          setJSONSuccess: true,
+          error: null,
+        });
+      } catch (error) {
+        const siteID = event.headers && event.headers["x-nf-site-id"];
+        const details = safeStorageErrorDetails(error, env, [siteID]);
+        return jsonResponse(200, {
+          setJSONStarted,
+          setJSONSuccess: false,
+          error: {
+            message: details.errorMessage,
+            stack: details.errorStack,
+          },
+        });
+      }
+    }
+
     const apiKey = env.BUNNY_API_KEY;
     const hook = webhookConfig(env);
     if (!apiKey || !hook) {
