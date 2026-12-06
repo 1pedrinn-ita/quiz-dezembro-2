@@ -145,6 +145,31 @@ async function updatePaymentAttempt(store, key, attempt, update) {
   }
 }
 
+function createPaymentStoreGetter({ getStore, env = process.env }) {
+  return async function getPaymentStore(event) {
+    const siteID = event && event.headers && event.headers["x-nf-site-id"];
+    const token = env.NETLIFY_BLOBS_API_TOKEN;
+
+    if (typeof siteID !== "string" || !siteID.trim()) {
+      const error = new Error("Netlify did not provide the site ID.");
+      error.name = "MissingNetlifySiteIdError";
+      throw error;
+    }
+    if (typeof token !== "string" || !token.trim()) {
+      const error = new Error("NETLIFY_BLOBS_API_TOKEN is not configured.");
+      error.name = "MissingNetlifyBlobsApiTokenError";
+      throw error;
+    }
+
+    return getStore({
+      name: "bunny-payment-orders",
+      siteID,
+      token,
+      consistency: "strong",
+    });
+  };
+}
+
 function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env }) {
   async function createTransaction(event) {
     if (event.httpMethod !== "POST") {
@@ -342,4 +367,10 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
   return { createTransaction, receiveWebhook };
 }
 
-module.exports = { API_URL, createPaymentHandlers, amountInCents, safeEqual };
+module.exports = {
+  API_URL,
+  createPaymentHandlers,
+  createPaymentStoreGetter,
+  amountInCents,
+  safeEqual,
+};

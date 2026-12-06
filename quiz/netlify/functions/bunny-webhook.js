@@ -1,10 +1,11 @@
-const { createPaymentHandlers } = require("../lib/bunny-payment-core");
+const { createPaymentHandlers, createPaymentStoreGetter } = require("../lib/bunny-payment-core");
 
-async function getPaymentStore(event) {
-  const { connectLambda, getStore } = await import("@netlify/blobs");
-  connectLambda(event);
-  return getStore({ name: "bunny-payment-orders", consistency: "strong" });
-}
+const getPaymentStore = createPaymentStoreGetter({
+  getStore: async (options) => {
+    const { getStore } = await import("@netlify/blobs");
+    return getStore(options);
+  },
+});
 
 const handlers = createPaymentHandlers({ getStore: getPaymentStore });
 

@@ -1,6 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { API_URL, createPaymentHandlers } = require("../netlify/lib/bunny-payment-core");
+const {
+  API_URL,
+  createPaymentHandlers,
+  createPaymentStoreGetter,
+} = require("../netlify/lib/bunny-payment-core");
 
 class MemoryStore {
   constructor(events = []) {
@@ -8,6 +12,7 @@ class MemoryStore {
     this.version = 0;
     this.writes = 0;
     this.events = events;
+    this.setCalls = [];
   }
 
   async getWithMetadata(key) {
@@ -17,6 +22,7 @@ class MemoryStore {
 
   async setJSON(key, data, options = {}) {
     this.events.push("store:set");
+    this.setCalls.push({ key, data: structuredClone(data), options: { ...options } });
     const current = this.values.get(key);
     if (options.onlyIfNew && current) return { modified: false, etag: current.etag };
     if (options.onlyIfMatch && (!current || options.onlyIfMatch !== current.etag)) {
@@ -80,6 +86,45 @@ function post(body, token) {
   };
 }
 
+test("payment store uses Netlify Blobs API credentials with strong consistency", async () => {
+  const options = [];
+  const expectedStore = {};
+  const getPaymentStore = createPaymentStoreGetter({
+    getStore: (storeOptions) => {
+      options.push(storeOptions);
+      return expectedStore;
+    },
+    env: { NETLIFY_BLOBS_API_TOKEN: "test-netlify-api-token" },
+  });
+
+  const store = await getPaymentStore({ headers: { "x-nf-site-id": "test-site-id" } });
+
+  assert.equal(store, expectedStore);
+  assert.deepEqual(options, [{
+    name: "bunny-payment-orders",
+    siteID: "test-site-id",
+    token: "test-netlify-api-token",
+    consistency: "strong",
+  }]);
+});
+
+test("payment store rejects missing API credentials", async () => {
+  let getStoreCalled = false;
+  const getPaymentStore = createPaymentStoreGetter({
+    getStore: () => {
+      getStoreCalled = true;
+      return {};
+    },
+    env: {},
+  });
+
+  await assert.rejects(
+    getPaymentStore({ headers: { "x-nf-site-id": "test-site-id" } }),
+    { name: "MissingNetlifyBlobsApiTokenError" },
+  );
+  assert.equal(getStoreCalled, false);
+});
+
 test("cash-in sends Bunny Pay fields server-side and stores a pending order", async () => {
   const h = harness();
   const result = await h.handlers.createTransaction(post({
@@ -92,6 +137,10 @@ test("cash-in sends Bunny Pay fields server-side and stores a pending order", as
   assert.equal(result.statusCode, 200);
   assert.equal(h.requests.length, 1);
   assert.deepEqual(h.events.slice(0, 3), ["getStore", "store:set", "bunny"]);
+  const attempt = h.store.setCalls[0];
+  assert.match(attempt.key, /^bunny-payment-attempt:/);
+  assert.equal(attempt.data.status, "CREATING");
+  assert.deepEqual(attempt.options, { onlyIfNew: true });
   assert.equal(h.requests[0].url, API_URL);
   assert.equal(h.requests[0].options.headers.Apikey, "server-only-test-key");
   const body = JSON.parse(h.requests[0].options.body);
