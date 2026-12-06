@@ -187,7 +187,7 @@ function siteIDHeaderDiagnostics(event) {
 }
 
 function createPaymentStoreGetter({ getStore, env = process.env }) {
-  return async function getPaymentStore(event, onGetStoreStart) {
+  return async function getPaymentStore(event) {
     const headers = event && event.headers;
     const siteID = headers && headers["x-nf-site-id"];
     const token = env.NETLIFY_BLOBS_API_TOKEN;
@@ -210,7 +210,7 @@ function createPaymentStoreGetter({ getStore, env = process.env }) {
       siteID,
       token,
       consistency: "strong",
-    }, onGetStoreStart);
+    });
   };
 }
 
@@ -218,63 +218,6 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
   async function createTransaction(event) {
     if (event.httpMethod !== "POST") {
       return jsonResponse(405, { error: "Método não permitido." });
-    }
-
-    const query = event.queryStringParameters || {};
-    if (query["blobs-diagnostic"] === "2") {
-      let getStoreStarted = false;
-      try {
-        const store = await getStore(event, () => {
-          getStoreStarted = true;
-        });
-        return jsonResponse(200, {
-          getStoreStarted,
-          storeReturned: Boolean(store),
-        });
-      } catch (error) {
-        const siteID = event.headers && event.headers["x-nf-site-id"];
-        const details = safeStorageErrorDetails(error, env, [siteID]);
-        return jsonResponse(200, {
-          getStoreStarted,
-          storeReturned: false,
-          errorMessage: details.errorMessage,
-          stack: details.errorStack,
-        });
-      }
-    }
-
-    if (query["blobs-diagnostic"] === "3") {
-      let setJSONStarted = false;
-      try {
-        const store = await getStore(event);
-        const timestamp = Date.now();
-        const diagnosticKey = `diagnostic-test-${timestamp}-${randomUUID()}`;
-        setJSONStarted = true;
-        const result = await store.setJSON(
-          diagnosticKey,
-          { diagnostic: "blobs-write-test", timestamp },
-          { onlyIfNew: true },
-        );
-        if (!result || !result.modified) {
-          throw new Error("Diagnostic write was not created.");
-        }
-        return jsonResponse(200, {
-          setJSONStarted,
-          setJSONSuccess: true,
-          error: null,
-        });
-      } catch (error) {
-        const siteID = event.headers && event.headers["x-nf-site-id"];
-        const details = safeStorageErrorDetails(error, env, [siteID]);
-        return jsonResponse(200, {
-          setJSONStarted,
-          setJSONSuccess: false,
-          error: {
-            message: details.errorMessage,
-            stack: details.errorStack,
-          },
-        });
-      }
     }
 
     const apiKey = env.BUNNY_API_KEY;

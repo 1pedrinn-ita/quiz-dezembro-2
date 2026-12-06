@@ -7,7 +7,6 @@ const {
   safeStorageErrorDetails,
   siteIDHeaderDiagnostics,
 } = require("../netlify/lib/bunny-payment-core");
-const { handler: cashinHandler } = require("../netlify/functions/bunny-cashin");
 
 class MemoryStore {
   constructor(events = []) {
@@ -72,9 +71,8 @@ function harness(
     requests,
     events,
     handlers: createPaymentHandlers({
-      getStore: getStore || (async (_event, onGetStoreStart) => {
+      getStore: getStore || (async () => {
         events.push("getStore");
-        if (typeof onGetStoreStart === "function") onGetStoreStart();
         return store;
       }),
       fetchImpl,
@@ -158,133 +156,6 @@ test("payment store logs site ID header state and length without its value", asy
     { siteIDHeaderPresent: false, siteIDLength: 0, siteIDState: "empty" },
   ]);
   assert.doesNotMatch(JSON.stringify(headerLogs), /test-site-id/);
-});
-
-test("temporary cash-in diagnostic skips all payment operations", async () => {
-  const logs = [];
-  const originalInfo = console.info;
-  console.info = (...args) => logs.push(args);
-
-  try {
-    const result = await cashinHandler({
-      httpMethod: "POST",
-      queryStringParameters: { "blobs-diagnostic": "1" },
-      headers: { "x-nf-site-id": "test-site-id" },
-      body: "not-json",
-    });
-
-    assert.equal(result.statusCode, 200);
-    assert.deepEqual(JSON.parse(result.body), {
-      diagnostic: "site-id-header",
-      ...siteIDHeaderDiagnostics({ headers: { "x-nf-site-id": "test-site-id" } }),
-      paymentOperationsSkipped: true,
-    });
-  } finally {
-    console.info = originalInfo;
-  }
-
-  assert.deepEqual(logs, [[
-    "[Bunny Pay] Temporary Blobs header diagnostic.",
-    { siteIDHeaderPresent: true, siteIDLength: 12, siteIDState: "defined" },
-  ]]);
-});
-
-test("Blobs diagnostic 2 calls only getStore and returns a safe result", async () => {
-  const h = harness();
-  const result = await h.handlers.createTransaction({
-    httpMethod: "POST",
-    queryStringParameters: { "blobs-diagnostic": "2" },
-    headers: { "x-nf-site-id": "sensitive-test-site-id" },
-    body: "not-json",
-  });
-
-  assert.equal(result.statusCode, 200);
-  assert.deepEqual(JSON.parse(result.body), {
-    getStoreStarted: true,
-    storeReturned: true,
-  });
-  assert.deepEqual(h.events, ["getStore"]);
-  assert.equal(h.store.writes, 0);
-  assert.equal(h.requests.length, 0);
-  assert.doesNotMatch(result.body, /sensitive-test-site-id|server-only-netlify-test-token/);
-});
-
-test("Blobs diagnostic 2 returns redacted error details if getStore fails", async () => {
-  const token = "server-only-netlify-test-token";
-  const h = harness(undefined, {
-    getStore: async (_event, onGetStoreStart) => {
-      onGetStoreStart();
-      throw new Error(`Access denied for ${token} and sensitive-test-site-id`);
-    },
-  });
-  const result = await h.handlers.createTransaction({
-    httpMethod: "POST",
-    queryStringParameters: { "blobs-diagnostic": "2" },
-    headers: { "x-nf-site-id": "sensitive-test-site-id" },
-    body: "not-json",
-  });
-  const body = JSON.parse(result.body);
-
-  assert.equal(result.statusCode, 200);
-  assert.equal(body.getStoreStarted, true);
-  assert.equal(body.storeReturned, false);
-  assert.equal(body.errorMessage, "Access denied for [REDACTED] and [REDACTED]");
-  assert.ok(body.stack.split(/\r?\n/).length <= 4);
-  assert.doesNotMatch(result.body, /sensitive-test-site-id|server-only-netlify-test-token/);
-  assert.equal(h.requests.length, 0);
-});
-
-test("Blobs diagnostic 3 writes only a temporary diagnostic key", async () => {
-  const h = harness();
-  const result = await h.handlers.createTransaction({
-    httpMethod: "POST",
-    queryStringParameters: { "blobs-diagnostic": "3" },
-    headers: { "x-nf-site-id": "sensitive-test-site-id" },
-    body: "not-json",
-  });
-  const body = JSON.parse(result.body);
-  const write = h.store.setCalls[0];
-
-  assert.equal(result.statusCode, 200);
-  assert.deepEqual(body, {
-    setJSONStarted: true,
-    setJSONSuccess: true,
-    error: null,
-  });
-  assert.deepEqual(h.events, ["getStore", "store:set"]);
-  assert.equal(h.requests.length, 0);
-  assert.match(write.key, /^diagnostic-test-\d+-[0-9a-f-]{36}$/);
-  assert.equal(write.data.diagnostic, "blobs-write-test");
-  assert.equal(typeof write.data.timestamp, "number");
-  assert.deepEqual(write.options, { onlyIfNew: true });
-});
-
-test("Blobs diagnostic 3 returns redacted write errors without calling Bunny", async () => {
-  const h = harness(undefined, {
-    getStore: async () => ({
-      setJSON: async () => {
-        throw new Error("Write failed with server-only-netlify-test-token sensitive-test-site-id");
-      },
-    }),
-  });
-  const result = await h.handlers.createTransaction({
-    httpMethod: "POST",
-    queryStringParameters: { "blobs-diagnostic": "3" },
-    headers: { "x-nf-site-id": "sensitive-test-site-id" },
-    body: "not-json",
-  });
-  const body = JSON.parse(result.body);
-
-  assert.equal(result.statusCode, 200);
-  assert.equal(body.setJSONStarted, true);
-  assert.equal(body.setJSONSuccess, false);
-  assert.equal(
-    body.error.message,
-    "Write failed with [REDACTED] [REDACTED]",
-  );
-  assert.ok(body.error.stack.split(/\r?\n/).length <= 4);
-  assert.doesNotMatch(result.body, /sensitive-test-site-id|server-only-netlify-test-token/);
-  assert.equal(h.requests.length, 0);
 });
 
 test("storage error diagnostics redact credentials and limit stack output", () => {
