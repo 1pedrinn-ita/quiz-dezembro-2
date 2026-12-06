@@ -173,18 +173,25 @@ function safeStorageErrorDetails(error, env) {
   };
 }
 
+function siteIDHeaderDiagnostics(event) {
+  const headers = event && event.headers;
+  const siteID = headers && headers["x-nf-site-id"];
+  const siteIDDefined = typeof siteID === "string" && Boolean(siteID.trim());
+
+  return {
+    siteIDHeaderPresent: Boolean(headers && Object.prototype.hasOwnProperty.call(headers, "x-nf-site-id")),
+    siteIDLength: typeof siteID === "string" ? siteID.length : 0,
+    siteIDState: siteIDDefined ? "defined" : "empty",
+  };
+}
+
 function createPaymentStoreGetter({ getStore, env = process.env }) {
   return async function getPaymentStore(event) {
     const headers = event && event.headers;
     const siteID = headers && headers["x-nf-site-id"];
-    const siteIDDefined = typeof siteID === "string" && Boolean(siteID.trim());
     const token = env.NETLIFY_BLOBS_API_TOKEN;
 
-    console.info("[Bunny Pay] Netlify site ID header status.", {
-      siteIDHeaderPresent: Boolean(headers && Object.prototype.hasOwnProperty.call(headers, "x-nf-site-id")),
-      siteIDLength: typeof siteID === "string" ? siteID.length : 0,
-      siteIDState: siteIDDefined ? "defined" : "empty",
-    });
+    console.info("[Bunny Pay] Netlify site ID header status.", siteIDHeaderDiagnostics(event));
 
     if (typeof siteID !== "string" || !siteID.trim()) {
       const error = new Error("Netlify did not provide the site ID.");
@@ -426,5 +433,6 @@ module.exports = {
   createPaymentStoreGetter,
   amountInCents,
   safeStorageErrorDetails,
+  siteIDHeaderDiagnostics,
   safeEqual,
 };

@@ -5,7 +5,9 @@ const {
   createPaymentHandlers,
   createPaymentStoreGetter,
   safeStorageErrorDetails,
+  siteIDHeaderDiagnostics,
 } = require("../netlify/lib/bunny-payment-core");
+const { handler: cashinHandler } = require("../netlify/functions/bunny-cashin");
 
 class MemoryStore {
   constructor(events = []) {
@@ -154,6 +156,35 @@ test("payment store logs site ID header state and length without its value", asy
     { siteIDHeaderPresent: false, siteIDLength: 0, siteIDState: "empty" },
   ]);
   assert.doesNotMatch(JSON.stringify(headerLogs), /test-site-id/);
+});
+
+test("temporary cash-in diagnostic skips all payment operations", async () => {
+  const logs = [];
+  const originalInfo = console.info;
+  console.info = (...args) => logs.push(args);
+
+  try {
+    const result = await cashinHandler({
+      httpMethod: "POST",
+      queryStringParameters: { "blobs-diagnostic": "1" },
+      headers: { "x-nf-site-id": "test-site-id" },
+      body: "not-json",
+    });
+
+    assert.equal(result.statusCode, 200);
+    assert.deepEqual(JSON.parse(result.body), {
+      diagnostic: "site-id-header",
+      ...siteIDHeaderDiagnostics({ headers: { "x-nf-site-id": "test-site-id" } }),
+      paymentOperationsSkipped: true,
+    });
+  } finally {
+    console.info = originalInfo;
+  }
+
+  assert.deepEqual(logs, [[
+    "[Bunny Pay] Temporary Blobs header diagnostic.",
+    { siteIDHeaderPresent: true, siteIDLength: 12, siteIDState: "defined" },
+  ]]);
 });
 
 test("storage error diagnostics redact credentials and limit stack output", () => {
