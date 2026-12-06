@@ -1,0 +1,1 @@
+var e=`/assets/carrossel-destaque-CgdnhuAF.webp`;export{e as t};

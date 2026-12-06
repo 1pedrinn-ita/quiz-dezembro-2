@@ -1,0 +1,40 @@
+[build]
+  publish = "quiz"
+
+[functions]
+  directory = "quiz/netlify/functions"
+
+[[redirects]]
+  from = "/olympnov/*"
+  to = "/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/completo"
+  to = "/completo.html"
+  status = 200
+
+[[redirects]]
+  from = "/rastreio"
+  to = "/rastreio.html"
+  status = 200
+
+[[redirects]]
+  from = "/quiz"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/parabens"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/loja"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/checkout"
+  to = "/index.html"
+  status = 200

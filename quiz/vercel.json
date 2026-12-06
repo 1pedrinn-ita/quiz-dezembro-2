@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/olympnov/:path*", "destination": "/:path*" },
+    { "source": "/(quiz|parabens|loja|checkout|completo)", "destination": "/index.html" }
+  ]
+}
