@@ -3,10 +3,11 @@ const assert = require("node:assert/strict");
 const { API_URL, createPaymentHandlers } = require("../netlify/lib/bunny-payment-core");
 
 class MemoryStore {
-  constructor() {
+  constructor(events = []) {
     this.values = new Map();
     this.version = 0;
     this.writes = 0;
+    this.events = events;
   }
 
   async getWithMetadata(key) {
@@ -15,6 +16,7 @@ class MemoryStore {
   }
 
   async setJSON(key, data, options = {}) {
+    this.events.push("store:set");
     const current = this.values.get(key);
     if (options.onlyIfNew && current) return { modified: false, etag: current.etag };
     if (options.onlyIfMatch && (!current || options.onlyIfMatch !== current.etag)) {
@@ -27,12 +29,17 @@ class MemoryStore {
   }
 
   async delete(key) {
+    this.events.push("store:delete");
     this.values.delete(key);
   }
 }
 
-function harness(apiReply = { id: "tx-123", pix: "pix-copy-string", value: 13.05, status: "PENDING", acquirer_used: "mock" }) {
-  const store = new MemoryStore();
+function harness(
+  apiReply = { id: "tx-123", pix: "pix-copy-string", value: 13.05, status: "PENDING", acquirer_used: "mock" },
+  { getStore } = {},
+) {
+  const events = [];
+  const store = new MemoryStore(events);
   const token = "test-webhook-token-0123456789-abcdef";
   const env = {
     BUNNY_API_KEY: "server-only-test-key",
@@ -41,6 +48,7 @@ function harness(apiReply = { id: "tx-123", pix: "pix-copy-string", value: 13.05
   };
   const requests = [];
   const fetchImpl = async (url, options) => {
+    events.push("bunny");
     requests.push({ url, options });
     return {
       ok: true,
@@ -52,7 +60,15 @@ function harness(apiReply = { id: "tx-123", pix: "pix-copy-string", value: 13.05
     store,
     token,
     requests,
-    handlers: createPaymentHandlers({ getStore: async () => store, fetchImpl, env }),
+    events,
+    handlers: createPaymentHandlers({
+      getStore: getStore || (async () => {
+        events.push("getStore");
+        return store;
+      }),
+      fetchImpl,
+      env,
+    }),
   };
 }
 
@@ -75,6 +91,7 @@ test("cash-in sends Bunny Pay fields server-side and stores a pending order", as
 
   assert.equal(result.statusCode, 200);
   assert.equal(h.requests.length, 1);
+  assert.deepEqual(h.events.slice(0, 3), ["getStore", "store:set", "bunny"]);
   assert.equal(h.requests[0].url, API_URL);
   assert.equal(h.requests[0].options.headers.Apikey, "server-only-test-key");
   const body = JSON.parse(h.requests[0].options.body);
@@ -84,6 +101,27 @@ test("cash-in sends Bunny Pay fields server-side and stores a pending order", as
   assert.match(body.postback, /^https:\/\//);
   assert.equal(JSON.parse(result.body).status, "PENDING");
   assert.equal(h.store.values.get("bunny-payment:tx-123").data.order_status, "waiting_payment");
+  assert.equal(
+    [...h.store.values.keys()].some((key) => key.startsWith("bunny-payment-attempt:")),
+    false,
+  );
+});
+
+test("cash-in does not call Bunny if the storage preflight fails", async () => {
+  const h = harness(undefined, {
+    getStore: async () => {
+      throw new Error("MissingBlobsEnvironmentError");
+    },
+  });
+  const result = await h.handlers.createTransaction(post({
+    nome: "Cliente Teste",
+    cpf: "12345678901",
+    valor: 13.05,
+    device: "web",
+  }));
+
+  assert.equal(result.statusCode, 503);
+  assert.equal(h.requests.length, 0);
 });
 
 test("webhook requires the shared token and ignores non-paid events", async () => {

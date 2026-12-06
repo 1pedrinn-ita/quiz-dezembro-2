@@ -1,7 +1,8 @@
-const { timingSafeEqual } = require("node:crypto");
+const { randomUUID, timingSafeEqual } = require("node:crypto");
 
 const API_URL = "https://app.bunnypagamentos.com/api/v1/cashin";
 const PAYMENT_PREFIX = "bunny-payment:";
+const PAYMENT_ATTEMPT_PREFIX = "bunny-payment-attempt:";
 const WEBHOOK_PREFIX = "bunny-webhook:";
 
 function jsonResponse(statusCode, value) {
@@ -132,6 +133,18 @@ async function reconcileOrphan(store, transactionId, paymentValue) {
   }
 }
 
+async function updatePaymentAttempt(store, key, attempt, update) {
+  try {
+    await store.setJSON(key, {
+      ...attempt,
+      ...update,
+      updated_at: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error("[Bunny Pay] Não foi possível atualizar a tentativa de pagamento.", error.name || "Error");
+  }
+}
+
 function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env }) {
   async function createTransaction(event) {
     if (event.httpMethod !== "POST") {
@@ -166,6 +179,24 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
     if (!/^\d{11}$/.test(cpf)) return jsonResponse(400, { error: "CPF inválido." });
     if (valor === null) return jsonResponse(400, { error: "Valor inválido." });
 
+    const requestId = randomUUID();
+    const attemptKey = `${PAYMENT_ATTEMPT_PREFIX}${requestId}`;
+    const attempt = {
+      request_id: requestId,
+      status: "CREATING",
+      value: valor,
+      created_at: new Date().toISOString(),
+    };
+    let store;
+    try {
+      store = await getStore(event);
+      const saved = await store.setJSON(attemptKey, attempt, { onlyIfNew: true });
+      if (!saved.modified) throw new Error("Could not persist payment attempt.");
+    } catch (error) {
+      console.error("[Bunny Pay] Não foi possível preparar o armazenamento.", error.name || "Error");
+      return jsonResponse(503, { error: "Não foi possível registrar o pagamento. Tente novamente." });
+    }
+
     const bunnyBody = { nome, cpf, valor, descricao, postback: hook.postback, device };
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
@@ -183,6 +214,7 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
       data = text ? JSON.parse(text) : {};
     } catch (error) {
       console.error("[Bunny Pay] Falha de comunicação.", error.name || "Error");
+      await updatePaymentAttempt(store, attemptKey, attempt, { status: "UNKNOWN" });
       return jsonResponse(502, { error: "Não foi possível gerar o PIX." });
     } finally {
       clearTimeout(timeout);
@@ -190,6 +222,10 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
 
     if (!upstream.ok) {
       console.error("[Bunny Pay] API recusou a criação da transação.", upstream.status);
+      await updatePaymentAttempt(store, attemptKey, attempt, {
+        status: "REJECTED",
+        upstream_status: upstream.status,
+      });
       return jsonResponse(502, { error: "Não foi possível gerar o PIX." });
     }
 
@@ -198,11 +234,14 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
     const valueInCents = amountInCents(data && data.value);
     if (!transactionId || !pix || valueInCents === null) {
       console.error("[Bunny Pay] Resposta incompleta ao criar transação.");
+      await updatePaymentAttempt(store, attemptKey, attempt, {
+        status: "INVALID_RESPONSE",
+        transaction_id: transactionId || null,
+      });
       return jsonResponse(502, { error: "Resposta incompleta ao gerar o PIX." });
     }
 
     try {
-      const store = await getStore();
       const payment = {
         transaction_id: transactionId,
         status: "PENDING",
@@ -218,8 +257,18 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
       }
       await reconcileOrphan(store, transactionId, payment.value);
     } catch (error) {
+      await updatePaymentAttempt(store, attemptKey, attempt, {
+        status: "PERSISTENCE_ERROR",
+        transaction_id: transactionId,
+      });
       console.error("[Bunny Pay] Não foi possível registrar a transação.", error.name || "Error");
       return jsonResponse(503, { error: "Não foi possível registrar o pagamento. Tente novamente." });
+    }
+
+    try {
+      await store.delete(attemptKey);
+    } catch (error) {
+      console.error("[Bunny Pay] Não foi possível limpar a tentativa de pagamento.", error.name || "Error");
     }
 
     return jsonResponse(200, {
@@ -266,7 +315,7 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
     }
 
     try {
-      const store = await getStore();
+      const store = await getStore(event);
       let result = await markPaid(store, payload);
       if (result.kind === "missing") {
         await saveOrphan(store, payload);
