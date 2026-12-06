@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { API_URL, createPaymentHandlers } = require("../netlify/functions/bunny-payment-core");
+const { API_URL, createPaymentHandlers } = require("../netlify/lib/bunny-payment-core");
 
 class MemoryStore {
   constructor() {

@@ -1,4 +1,4 @@
-const { createPaymentHandlers } = require("./bunny-payment-core");
+const { createPaymentHandlers } = require("../lib/bunny-payment-core");
 
 async function getPaymentStore() {
   const { getStore } = await import("@netlify/blobs");
