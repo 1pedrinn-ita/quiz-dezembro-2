@@ -36,6 +36,20 @@
     #upsell-pix-dialog .pix-blocked-icon { display:grid; width:64px; height:64px; margin:0 auto 14px; place-items:center; border-radius:50%; background:#fff4d8; color:#9a5b00; }
     #upsell-pix-dialog .pix-blocked-title { margin:0 0 8px; color:#182230; font-size:18px; font-weight:800; }
     #upsell-pix-dialog .pix-blocked-text { margin:0; color:#455366; }
+    #upsell-pix-dialog { transition:opacity 400ms ease, transform 400ms ease; }
+    #upsell-pix-dialog.pix-leaving { opacity:0; transform:translateY(-8px) scale(.99); }
+    #upsell-pix-dialog[data-view=confirmed] .pix-head, #upsell-pix-dialog[data-view=confirmed] [data-pix-payment], #upsell-pix-dialog[data-view=confirmed] .pix-state, #upsell-pix-dialog[data-view=confirmed] .pix-return { display:none; }
+    #upsell-pix-dialog .pix-confirmed { display:none; padding:12px 0 6px; text-align:center; }
+    #upsell-pix-dialog[data-view=confirmed] .pix-confirmed { display:block; animation:pix-confirm-enter 420ms ease both; }
+    #upsell-pix-dialog .pix-confirmed-icon { display:grid; width:68px; height:68px; margin:0 auto 16px; place-items:center; border-radius:50%; background:#e5f6eb; color:#185c31; animation:pix-confirm-pop 520ms cubic-bezier(.2,.8,.2,1) both; }
+    #upsell-pix-dialog .pix-confirmed-title { margin:0 0 10px; color:#182230; font:800 22px/1.25 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+    #upsell-pix-dialog .pix-confirmed-text { margin:0 0 8px; color:#455366; }
+    #upsell-pix-dialog .pix-confirmed-track { height:6px; margin-top:20px; overflow:hidden; border-radius:999px; background:#dce8f3; }
+    #upsell-pix-dialog .pix-confirmed-fill { display:block; width:0; height:100%; border-radius:inherit; background:linear-gradient(90deg,#1f8a4c,#4cc27d); animation:pix-confirm-progress 2500ms linear forwards; }
+    @keyframes pix-confirm-enter { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes pix-confirm-pop { 0% { opacity:0; transform:scale(.75); } 100% { opacity:1; transform:scale(1); } }
+    @keyframes pix-confirm-progress { to { width:100%; } }
+    @media (prefers-reduced-motion:reduce) { #upsell-pix-dialog, #upsell-pix-dialog .pix-confirmed, #upsell-pix-dialog .pix-confirmed-icon { animation:none; transition:none; } #upsell-pix-dialog .pix-confirmed-fill { animation:none; width:100%; } }
   `;
   document.head.appendChild(styles);
 
@@ -57,6 +71,14 @@
     <button class="pix-copy" type="button" data-pix-copy data-pix-payment>Copiar código</button>
     <div class="pix-state" data-pix-state role="status" aria-live="polite"><div class="pix-pending" data-pix-pending>Compra ainda não concluída</div><span data-pix-status>Gerando PIX...</span></div>
     <button class="pix-return" type="button" data-pix-return>Voltar para finalizar compra</button>
+    <div class="pix-confirmed" data-pix-confirmed role="status" aria-live="assertive">
+      <div class="pix-confirmed-icon" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <p class="pix-confirmed-title">Pagamento confirmado!</p>
+      <p class="pix-confirmed-text">Seu pagamento foi aprovado com sucesso.</p>
+      <p class="pix-confirmed-text">Agora estamos preparando seu pedido.</p>
+      <p class="pix-confirmed-text">Em instantes você será redirecionado para acompanhar seu pedido.</p>
+      <div class="pix-confirmed-track" aria-hidden="true"><span class="pix-confirmed-fill"></span></div>
+    </div>
   `;
   dialog.appendChild(shell);
   dialog.dataset.view = "checking";
@@ -181,6 +203,13 @@
     stateNode.dataset.paid = "true";
     pendingNode.textContent = "Pagamento confirmado";
     statusNode.textContent = "A próxima etapa será aberta automaticamente.";
+    if (activeOffer === "delivery") {
+      dialog.dataset.view = "confirmed";
+      if (!dialog.open) return;
+      window.setTimeout(() => dialog.classList.add("pix-leaving"), 2100);
+      window.setTimeout(() => window.location.assign(nextPath()), 2500);
+      return;
+    }
     if (dialog.open) window.setTimeout(() => window.location.assign(nextPath()), 1200);
   }
 
@@ -291,6 +320,7 @@
   });
 
   window.addEventListener("upsell:checkout", (event) => openCheckout(event.detail && event.detail.offer));
+  window.addEventListener("pageshow", (event) => { if (event.persisted) dialog.classList.remove("pix-leaving"); });
 
   const params = new URLSearchParams(window.location.search);
   if (params.get("open_pix") === "1") {

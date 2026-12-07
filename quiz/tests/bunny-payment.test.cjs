@@ -43,7 +43,7 @@ class MemoryStore {
 }
 
 function harness(
-  apiReply = { id: "tx-123", pix: "pix-copy-string", value: 13.05, status: "PENDING", acquirer_used: "mock" },
+  apiReply = { id: "tx-123", pix: "pix-copy-string", value: 18.05, status: "PENDING", acquirer_used: "mock" },
   { getStore } = {},
 ) {
   const events = [];
@@ -224,7 +224,7 @@ test("cash-in maps the main offer identifier to its server price", async () => {
 });
 
 test("cash-in returns the same PIX for a repeated order and offer without calling Bunny twice", async () => {
-  const h = harness({ id: "tx-idempotent", pix: "pix-once", value: 13.05, status: "PENDING" });
+  const h = harness({ id: "tx-idempotent", pix: "pix-once", value: 18.05, status: "PENDING" });
   const body = {
     orderId: "00000000-0000-4000-8000-000000000002",
     nome: "Cliente Teste",
@@ -288,7 +288,7 @@ test("cash-in recovers a Bunny transaction already created before payment persis
       response: {
         id: "tx-recovery",
         pix: "pix-recovered",
-        value: 13.05,
+        value: 18.05,
         status: "PENDING",
         acquirer_used: "mock",
       },
@@ -322,7 +322,7 @@ test("cash-in recovers a Bunny transaction already created before payment persis
 });
 
 test("cash-in blocks a second in-flight request for the same order and offer", async () => {
-  const h = harness({ id: "tx-inflight", pix: "pix-once", value: 13.05, status: "PENDING" });
+  const h = harness({ id: "tx-inflight", pix: "pix-once", value: 18.05, status: "PENDING" });
   const body = {
     orderId: "00000000-0000-4000-8000-000000000004",
     nome: "Cliente Teste",
@@ -369,7 +369,7 @@ test("cash-in requires a paid main order before creating an upsell PIX", async (
 test("cash-in uses fixed server prices for upsells", async (t) => {
   for (const [upsell, value, description] of [
     ["nf", 24.15, "Upsell NF"],
-    ["delivery", 13.05, "Upsell entrega prioritária"],
+    ["delivery", 18.05, "Upsell entrega prioritária"],
   ]) {
     await t.test(upsell, async () => {
       const h = harness({
@@ -401,7 +401,7 @@ test("cash-in rejects unknown upsell types without calling Bunny", async () => {
     nome: "Cliente Teste",
     cpf: "12345678901",
     upsell: "unknown",
-    valor: 13.05,
+    valor: 18.05,
   }));
 
   assert.equal(result.statusCode, 400);
@@ -467,7 +467,7 @@ test("payment status is read from the webhook-updated Blobs record", async () =>
     event: "transaction.paid",
     transaction_id: "tx-123",
     status: "PAID",
-    amount: 13.05,
+    amount: 18.05,
   }, h.token));
 
   const paid = await h.handlers.getTransactionStatus({
@@ -514,10 +514,10 @@ test("cash-in does not call Bunny if the storage preflight fails", async () => {
 
 test("webhook requires the shared token and ignores non-paid events", async () => {
   const h = harness();
-  const denied = await h.handlers.receiveWebhook(post({ event: "transaction.paid", transaction_id: "tx-123", status: "PAID", amount: 13.05 }, "wrong"));
+  const denied = await h.handlers.receiveWebhook(post({ event: "transaction.paid", transaction_id: "tx-123", status: "PAID", amount: 18.05 }, "wrong"));
   assert.equal(denied.statusCode, 401);
 
-  const pending = await h.handlers.receiveWebhook(post({ event: "transaction.pending", transaction_id: "tx-123", status: "PENDING", amount: 13.05 }, h.token));
+  const pending = await h.handlers.receiveWebhook(post({ event: "transaction.pending", transaction_id: "tx-123", status: "PENDING", amount: 18.05 }, h.token));
   assert.equal(pending.statusCode, 200);
   assert.equal(h.store.writes, 0);
 });
@@ -525,7 +525,7 @@ test("webhook requires the shared token and ignores non-paid events", async () =
 test("paid webhook validates amount and updates the transaction once", async () => {
   const h = harness();
   await h.handlers.createTransaction(post({ nome: "Cliente Teste", cpf: "12345678901", upsell: "delivery", device: "web" }));
-  const paidEvent = { event: "transaction.paid", transaction_id: "tx-123", status: "PAID", amount: 13.05, acquirer: "mock" };
+  const paidEvent = { event: "transaction.paid", transaction_id: "tx-123", status: "PAID", amount: 18.05, acquirer: "mock" };
   const before = h.store.writes;
 
   const first = await h.handlers.receiveWebhook(post(paidEvent, h.token));
@@ -550,7 +550,7 @@ test("amount mismatch is never recorded as paid", async () => {
 
 test("a paid webhook arriving before the cash-in record is reconciled", async () => {
   const h = harness();
-  const event = { event: "transaction.paid", transaction_id: "tx-123", status: "PAID", amount: 13.05, acquirer: "mock" };
+  const event = { event: "transaction.paid", transaction_id: "tx-123", status: "PAID", amount: 18.05, acquirer: "mock" };
   const webhook = await h.handlers.receiveWebhook(post(event, h.token));
   assert.equal(webhook.statusCode, 200);
 

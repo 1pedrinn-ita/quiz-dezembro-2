@@ -26,7 +26,7 @@
       <h1 id="page-title">Conferindo o pagamento</h1>
       <p id="page-message" role="status" aria-live="polite">A confirmação está sendo consultada com segurança.</p>
       <p id="order-reference" hidden></p>
-      <a id="continue" href="/upsells/nf/" hidden>Continuar</a>
+      <a id="continue" href="/upsells/entrega-prioritaria/" hidden>Continuar</a>
     </main>
     <script>
       (() => {
@@ -84,7 +84,7 @@
           try { sessionStorage.setItem("olympikus-pedido", JSON.stringify(order)); } catch {}
           try { localStorage.setItem("olympikus-pedido", JSON.stringify({ ...order, persistedAt: Date.now() })); } catch {}
           title.textContent = "Compra confirmada com sucesso!";
-          message.textContent = "Seu pedido foi aprovado e registrado com sucesso.\n\nAntes da etapa final, você poderá adicionar Nota Fiscal e Entrega Prioritária.\n\nDepois de concluir essas etapas, você receberá o código de rastreio para acompanhar seu pedido.";
+          message.textContent = "Seu pedido foi aprovado e registrado com sucesso.\n\nAntes de acompanhar seu pedido, você poderá adicionar a Entrega Prioritária.\n\nEm seguida, você receberá o código de rastreio para acompanhar seu pedido.";
           reference.textContent = `Pedido ${order.numero || transactionId}`;
           reference.hidden = false;
           const motionStyle = document.createElement("style");
@@ -116,7 +116,7 @@
           loading.setAttribute("aria-live", "polite");
           const loadingLabel = document.createElement("span");
           loadingLabel.className = "post-payment-label";
-          loadingLabel.textContent = "Preparando as próximas opções para você...";
+          loadingLabel.textContent = "Preparando a próxima etapa para você...";
           const progressRow = document.createElement("div");
           progressRow.className = "post-payment-row";
           const spinner = document.createElement("span");
@@ -134,8 +134,9 @@
           loading.appendChild(progressRow);
           message.insertAdjacentElement("afterend", loading);
           document.body.classList.add("payment-confirmed");
-          const next = new URLSearchParams({ order: transactionId });
-          button.href = `/upsells/nf/?${next}`;
+          const next = new URLSearchParams(params);
+          next.set("order", transactionId);
+          button.href = `/upsells/entrega-prioritaria/?${next}`;
           button.hidden = false;
           window.setTimeout(() => {
             document.body.classList.add("payment-leaving");

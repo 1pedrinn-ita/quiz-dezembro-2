@@ -25,7 +25,7 @@ const MAIN_OFFERS = Object.freeze({
 });
 const UPSELLS = {
   nf: { value: 24.15, description: "Upsell NF" },
-  delivery: { value: 13.05, description: "Upsell entrega prioritária" },
+  delivery: { value: 18.05, description: "Upsell entrega prioritária" },
 };
 
 function jsonResponse(statusCode, value) {
