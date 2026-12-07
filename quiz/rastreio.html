@@ -2,76 +2,713 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>Rastreamento</title>
+    <meta name="theme-color" content="#135b9e">
+    <title>Acompanhamento do Pedido</title>
     <style>
-      body {
-        align-items: center;
-        background: #f5f7fa;
+      :root {
+        color-scheme: light;
+        font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         color: #172033;
-        display: flex;
-        font-family: system-ui, sans-serif;
-        justify-content: center;
-        margin: 0;
+        background: #f3f6fa;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
         min-height: 100vh;
-        padding: 24px;
+        margin: 0;
+        padding: 32px 18px;
+        display: grid;
+        place-items: center;
       }
 
       main {
-        background: white;
-        border-radius: 12px;
-        max-width: 480px;
-        padding: 32px;
-        text-align: center;
-        width: 100%;
+        width: min(100%, 620px);
+        padding: clamp(24px, 6vw, 42px);
+        border: 1px solid #e0e8f0;
+        border-radius: 24px;
+        background: #fff;
+        box-shadow: 0 20px 60px #19314d12;
       }
 
-      code {
-        display: block;
-        font-size: 1.5rem;
+      .eyebrow {
+        margin: 0 0 22px;
+        color: #52708e;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-align: center;
+        text-transform: uppercase;
+      }
+
+      .confirmation-icon {
+        width: 68px;
+        height: 68px;
+        margin: 0 auto 18px;
+        display: grid;
+        place-items: center;
+        border: 1px solid #bfe7ce;
+        border-radius: 50%;
+        background: #eaf8ef;
+        color: #21834a;
+        font-size: 34px;
+        font-weight: 800;
+      }
+
+      h1 {
+        margin: 0;
+        color: #135b9e;
+        font-size: clamp(26px, 6vw, 34px);
+        line-height: 1.2;
+        text-align: center;
+      }
+
+      .intro {
+        max-width: 470px;
+        margin: 14px auto 28px;
+        color: #526174;
+        font-size: 16px;
+        line-height: 1.65;
+        text-align: center;
+      }
+
+      .timeline {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .step {
+        position: relative;
+        min-height: 78px;
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .step:not(:last-child)::after {
+        position: absolute;
+        top: calc(50% + 21px);
+        bottom: calc(-50% + 21px);
+        left: 23px;
+        width: 2px;
+        background: #dce5ee;
+        content: "";
+      }
+
+      .step-icon {
+        z-index: 1;
+        width: 48px;
+        height: 48px;
+        display: grid;
+        place-items: center;
+        border: 1px solid #e0e8f0;
+        border-radius: 15px;
+        background: #f7f9fc;
+        font-size: 22px;
+      }
+
+      .step[data-state="done"] .step-icon {
+        border-color: #bfe7ce;
+        background: #eaf8ef;
+      }
+
+      .step[data-state="active"] .step-icon {
+        border-color: #c8dff3;
+        background: #eef6fd;
+      }
+
+      .step-title {
+        margin: 0;
+        color: #26364a;
+        font-size: 15px;
+        font-weight: 750;
+        line-height: 1.4;
+      }
+
+      .step-state {
+        color: #758398;
+        font-size: 12px;
         font-weight: 700;
-        margin-top: 16px;
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      .step[data-state="done"] .step-state { color: #21834a; }
+      .step[data-state="active"] .step-state { color: #135b9e; }
+
+      .notice {
+        margin: 26px 0 0;
+        padding: 16px 18px;
+        border: 1px solid #dceaf6;
+        border-radius: 16px;
+        background: #f4f9fd;
+        color: #435a70;
+        font-size: 14px;
+        line-height: 1.6;
+        text-align: center;
+      }
+
+      @media (max-width: 420px) {
+        body { padding: 18px 12px; }
+        main { border-radius: 20px; }
+        .step { grid-template-columns: 44px minmax(0, 1fr); gap: 12px; }
+        .step-icon { width: 44px; height: 44px; }
+        .step:not(:last-child)::after { left: 21px; }
+        .step-state { grid-column: 2; margin-top: -18px; text-align: left; }
+      }
+    </style>
+    <style>
+      :root { background: #f3f6fa; }
+
+      body {
+        min-width: 320px;
+        min-height: 100vh;
+        padding: 0;
+        display: flex;
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .site-header {
+        background: #123b61;
+        color: #fff;
+      }
+
+      .header-inner,
+      .footer-inner {
+        width: min(100% - 32px, 1080px);
+        margin: 0 auto;
+      }
+
+      .header-inner {
+        min-height: 82px;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+
+      .brand-mark {
+        width: 118px;
+        height: 54px;
+        flex: 0 0 auto;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        border: 1px solid #ffffff24;
+        border-radius: 12px;
+        background: #0c2d4b;
+      }
+
+      .brand-mark img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+
+      .header-title {
+        margin: 0;
+        color: #fff;
+        font-size: 16px;
+        font-weight: 700;
+      }
+
+      main {
+        width: min(100% - 32px, 720px);
+        margin: 0 auto;
+        padding: clamp(36px, 7vw, 68px) 0 54px;
+        flex: 1;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+      }
+
+      .intro { margin: 0 auto 30px; text-align: center; }
+
+      .intro h1 {
+        margin: 0;
+        color: #153d62;
+        font-size: clamp(28px, 6vw, 38px);
+        font-weight: 780;
+        letter-spacing: -.035em;
+        line-height: 1.16;
+      }
+
+      .intro p {
+        max-width: 480px;
+        margin: 14px auto 0;
+        color: #5b6b7d;
+        font-size: 16px;
+        line-height: 1.6;
+      }
+
+      .card {
+        border: 1px solid #e1e8f0;
+        border-radius: 20px;
+        background: #fff;
+        box-shadow: 0 16px 42px #1a365014;
+      }
+
+      .lookup-card { padding: clamp(22px, 5vw, 32px); }
+
+      .lookup-card h2,
+      .result-card h2 {
+        margin: 0;
+        color: #1b3249;
+        font-size: 18px;
+        font-weight: 750;
+      }
+
+      .lookup-card > p {
+        margin: 8px 0 22px;
+        color: #66778a;
+        font-size: 14px;
+        line-height: 1.55;
+      }
+
+      .lookup-form {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 12px;
+      }
+
+      .field { min-width: 0; display: grid; gap: 8px; }
+
+      .field label {
+        color: #33495f;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      .field input {
+        width: 100%;
+        min-height: 50px;
+        padding: 0 14px;
+        border: 1px solid #cbd6e2;
+        border-radius: 11px;
+        outline: none;
+        background: #fff;
+        color: #17283b;
+        font: inherit;
+        font-size: 15px;
+      }
+
+      .field input::placeholder { color: #91a0b0; }
+
+      .field input:focus {
+        border-color: #3478b5;
+        box-shadow: 0 0 0 4px #3478b51c;
+      }
+
+      .lookup-form button {
+        min-height: 50px;
+        padding: 0 22px;
+        border: 0;
+        border-radius: 11px;
+        background: #1769a8;
+        color: #fff;
+        cursor: pointer;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 750;
+        transition: background-color 140ms ease, transform 140ms ease;
+      }
+
+      .lookup-form button:hover { background: #12598f; }
+      .lookup-form button:active { transform: translateY(1px); }
+      .lookup-form button:focus-visible { outline: 3px solid #91c8f2; outline-offset: 3px; }
+
+      .form-message {
+        margin: 12px 0 0;
+        color: #a33a32;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      .result-card {
+        margin-top: 22px;
+        padding: clamp(22px, 5vw, 32px);
+      }
+
+      .result-card[hidden],
+      [hidden] { display: none !important; }
+
+      .result-heading {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 20px;
+        border-bottom: 1px solid #e9eef3;
+      }
+
+      .result-heading p {
+        margin: 7px 0 0;
+        color: #68798b;
+        font-size: 13px;
+      }
+
+      .order-reference {
+        max-width: 48%;
+        overflow-wrap: anywhere;
+        color: #355572;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 13px;
+        font-weight: 650;
+        text-align: right;
+      }
+
+      .result-card .timeline { margin-top: 22px; }
+
+      .result-card .step {
+        min-height: 72px;
+        grid-template-columns: 42px minmax(0, 1fr) auto;
+        gap: 13px;
+      }
+
+      .result-card .step:not(:last-child)::after {
+        top: calc(50% + 18px);
+        bottom: calc(-50% + 18px);
+        left: 20px;
+      }
+
+      .result-card .step-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        color: #8392a1;
+        font-size: 17px;
+      }
+
+      .result-card .step[data-state="done"] .step-icon {
+        border-color: #b7e3c8;
+        background: #eaf7ef;
+        color: #21834a;
+      }
+
+      .result-card .step[data-state="active"] .step-icon {
+        border-color: #bcd8ee;
+        background: #edf6fd;
+        color: #1769a8;
+      }
+
+      .step-label {
+        color: #34495e;
+        font-size: 14px;
+        font-weight: 680;
+        line-height: 1.4;
+      }
+
+      .step-status {
+        color: #718196;
+        font-size: 12px;
+        font-weight: 700;
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      .result-card .step[data-state="done"] .step-status { color: #21834a; }
+      .result-card .step[data-state="active"] .step-status { color: #1769a8; }
+
+      .result-note {
+        margin: 20px 0 0;
+        padding: 14px 16px;
+        border: 1px solid #dceaf5;
+        border-radius: 12px;
+        background: #f4f9fd;
+        color: #52677c;
+        font-size: 13px;
+        line-height: 1.55;
+      }
+
+      .site-footer {
+        border-top: 1px solid #e2e8ef;
+        background: #fff;
+      }
+
+      .footer-inner {
+        min-height: 92px;
+        padding: 22px 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 18px;
+      }
+
+      .footer-label {
+        margin: 0;
+        color: #728196;
+        font-size: 12px;
+        font-weight: 650;
+      }
+
+      .footer-items {
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 10px 22px;
+        list-style: none;
+      }
+
+      .footer-items li {
+        color: #52677c;
+        font-size: 12px;
+        font-weight: 650;
+      }
+
+      @media (max-width: 560px) {
+        .header-inner,
+        .footer-inner { width: min(100% - 28px, 1080px); }
+        .header-inner { min-height: 72px; gap: 12px; }
+        .brand-mark { width: 94px; height: 46px; }
+        .header-title { font-size: 14px; }
+        main { width: min(100% - 28px, 720px); padding-top: 42px; }
+        .lookup-form { grid-template-columns: 1fr; }
+        .lookup-form button { width: 100%; }
+        .result-heading { flex-direction: column; gap: 10px; }
+        .order-reference { max-width: 100%; text-align: left; }
+        .result-card .step { grid-template-columns: 40px minmax(0, 1fr); gap: 11px; }
+        .result-card .step-icon { width: 40px; height: 40px; }
+        .result-card .step:not(:last-child)::after { left: 19px; }
+        .result-card .step-status { grid-column: 2; margin-top: -15px; text-align: left; }
+        .footer-inner { align-items: flex-start; flex-direction: column; gap: 12px; }
+        .footer-items { justify-content: flex-start; gap: 10px 18px; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
       }
     </style>
   </head>
   <body>
-    <main>
-      <h1>Rastreamento</h1>
-      <p id="tracking-status" role="status">Carregando o código do pedido...</p>
-      <code id="tracking-code" hidden></code>
-    </main>
-    <script>
-      const statusElement = document.getElementById("tracking-status");
-      const codeElement = document.getElementById("tracking-code");
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="brand-mark">
+          <img src="/assets/olympikus-logo.webp" alt="Logo da loja" width="118" height="54">
+        </div>
+        <p class="header-title">Acompanhamento do Pedido</p>
+      </div>
+    </header>
 
-      try {
-        const savedOrder = (() => {
-          for (const storageName of ["localStorage", "sessionStorage"]) {
-            try { const raw = window[storageName].getItem("olympikus-pedido"); if (raw) return raw; } catch {}
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <h1 id="page-title">Consulte o status do seu pedido</h1>
+        <p>Acompanhe as atualizações do seu pedido em um único lugar.</p>
+      </section>
+
+      <section class="card lookup-card" aria-labelledby="lookup-title">
+        <h2 id="lookup-title">Encontre seu pedido</h2>
+        <p>Informe o código de acompanhamento para consultar o pedido.</p>
+        <form class="lookup-form">
+          <div class="field">
+            <label for="order-number">Código de acompanhamento</label>
+            <input
+              id="order-number"
+              type="text"
+              inputmode="text"
+              autocapitalize="characters"
+              autocomplete="off"
+              maxlength="12"
+              pattern="[A-HJ-NP-Z2-9]{12}"
+              placeholder="Digite seu código"
+              aria-describedby="form-message"
+              required
+            >
+          </div>
+          <button type="submit">Consultar pedido</button>
+        </form>
+        <p id="form-message" class="form-message" role="alert" hidden></p>
+      </section>
+
+      <section id="order-result" class="card result-card" aria-labelledby="result-title" aria-live="polite" hidden>
+        <div class="result-heading">
+          <div>
+            <h2 id="result-title">Status do pedido</h2>
+            <p>Acompanhe as etapas do seu pedido.</p>
+          </div>
+          <span id="tracking-code" class="order-reference"></span>
+        </div>
+        <p id="destination" class="result-note"></p>
+
+        <ol class="timeline" aria-label="Etapas do pedido">
+          <li class="step" data-state="done">
+            <span class="step-icon" aria-hidden="true">✓</span>
+            <span class="step-label">Pagamento confirmado</span>
+            <span class="step-status">Concluído</span>
+          </li>
+          <li class="step" data-state="done">
+            <span class="step-icon" aria-hidden="true">✓</span>
+            <span class="step-label">Pedido recebido</span>
+            <span class="step-status">Concluído</span>
+          </li>
+          <li class="step" data-state="active">
+            <span class="step-icon" aria-hidden="true">⏳</span>
+            <span class="step-label">Preparação do pedido</span>
+            <span class="step-status">Em andamento</span>
+          </li>
+          <li class="step" data-state="upcoming">
+            <span class="step-icon" aria-hidden="true">○</span>
+            <span class="step-label">Envio</span>
+            <span class="step-status">Próxima etapa</span>
+          </li>
+        </ol>
+
+        <p class="result-note">
+          O status exibido é informativo e esta página não consulta atualizações de envio em tempo real. Quando houver novidades, você receberá as informações pelos canais informados durante a compra.
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <p class="footer-label">Informações e suporte</p>
+        <nav aria-label="Informações da loja">
+          <ul class="footer-items">
+            <li>Atendimento</li>
+            <li>Dúvidas frequentes</li>
+            <li>Política de privacidade</li>
+            <li>Termos de uso</li>
+          </ul>
+        </nav>
+      </div>
+    </footer>
+
+    <script>
+      (() => {
+        const endpoint = "/.netlify/functions/bunny-tracking";
+        const form = document.querySelector(".lookup-form");
+        const input = document.querySelector("#order-number");
+        const button = form.querySelector("button");
+        const message = document.querySelector("#form-message");
+        const result = document.querySelector("#order-result");
+        const trackingCode = document.querySelector("#tracking-code");
+        const destination = document.querySelector("#destination");
+        const params = new URLSearchParams(window.location.search);
+        const initialOrder = params.get("order");
+        const initialCode = params.get("code");
+        const codePattern = /^[A-HJ-NP-Z2-9]{12}$/;
+
+        function showMessage(text) {
+          message.textContent = text;
+          message.hidden = false;
+          result.hidden = true;
+        }
+
+        function showRecord(record) {
+          if (!record || typeof record.tracking_code !== "string") {
+            showMessage("Não foi possível consultar os dados deste pedido.");
+            return;
+          }
+          input.value = record.tracking_code;
+          trackingCode.textContent = `Código ${record.tracking_code}`;
+          destination.textContent = record.cep
+            ? `Destino (CEP): ${record.cep.replace(/^(\d{5})(\d{3})$/, "$1-$2")}`
+            : "CEP de destino não informado na compra.";
+          result.hidden = false;
+          message.hidden = true;
+        }
+
+        async function sendRequest(url, options) {
+          const response = await fetch(url, {
+            cache: "no-store",
+            credentials: "same-origin",
+            ...options,
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(data.error || "Não foi possível consultar o pedido.");
+          }
+          return data;
+        }
+
+        function readSavedOrder(transactionId) {
+          for (const storageName of ["sessionStorage", "localStorage"]) {
+            try {
+              const raw = window[storageName].getItem("olympikus-pedido");
+              const order = raw ? JSON.parse(raw) : null;
+              if (order && order.transactionId === transactionId) return order;
+            } catch (error) {
+              console.warn(`[Tracking] Could not read ${storageName}.`, error.name || "Error");
+            }
           }
           return null;
-        })();
-        const order = savedOrder ? JSON.parse(savedOrder) : null;
-        const trackingCode = order && typeof order.codigoRastreio === "string"
-          ? order.codigoRastreio.trim()
-          : "";
-
-        if (trackingCode) {
-          statusElement.textContent = "Código do pedido:";
-          codeElement.textContent = trackingCode;
-          codeElement.hidden = false;
-          sessionStorage.removeItem("olympikus-order-id");
-        } else {
-          statusElement.textContent = "Código do pedido não encontrado nesta sessão.";
         }
-      } catch (error) {
-        console.error(
-          "[Tracking] Failed to read saved order.",
-          error && typeof error.name === "string" ? error.name : "Error",
-        );
-        statusElement.textContent = "Não foi possível ler o pedido salvo nesta sessão.";
-      }
+
+        async function runLookup(action) {
+          button.disabled = true;
+          button.textContent = "Consultando...";
+          message.hidden = true;
+          try {
+            const record = await action();
+            showRecord(record);
+          } catch (error) {
+            showMessage(error.message || "Não foi possível consultar o pedido.");
+          } finally {
+            button.disabled = false;
+            button.textContent = "Consultar pedido";
+          }
+        }
+
+        async function lookupCode(code) {
+          if (!codePattern.test(code)) {
+            throw new Error("Informe um código de acompanhamento válido com 12 caracteres.");
+          }
+          const query = new URLSearchParams({ code });
+          return sendRequest(`${endpoint}?${query}`);
+        }
+
+        async function registerPaidOrder(transactionId) {
+          if (!transactionId || transactionId.length > 200) {
+            throw new Error("Identificador do pedido inválido.");
+          }
+          const order = readSavedOrder(transactionId);
+          if (!order || order.status !== "paid" || !order.orderId) {
+            throw new Error("Não foi possível vincular este pedido confirmado à sessão. Consulte com seu código de acompanhamento.");
+          }
+          return sendRequest(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              transaction_id: transactionId,
+              order_id: order.orderId,
+              cep: order.cep || (order.endereco && order.endereco.cep) || null,
+            }),
+          });
+        }
+
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const code = input.value.trim().toUpperCase();
+          input.value = code;
+          if (!codePattern.test(code)) {
+            showMessage("Informe um código de acompanhamento válido com 12 caracteres.");
+            input.focus();
+            return;
+          }
+          const url = new URL(window.location.href);
+          url.searchParams.delete("order");
+          url.searchParams.set("code", code);
+          window.history.replaceState(null, "", url);
+          runLookup(() => lookupCode(code));
+        });
+
+        if (initialCode) {
+          input.value = initialCode.trim().toUpperCase();
+          runLookup(() => lookupCode(input.value));
+        } else if (initialOrder) {
+          runLookup(() => registerPaidOrder(initialOrder));
+        }
+      })();
     </script>
   </body>
 </html>
