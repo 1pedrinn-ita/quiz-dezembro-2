@@ -46,7 +46,12 @@
       const codeElement = document.getElementById("tracking-code");
 
       try {
-        const savedOrder = sessionStorage.getItem("olympikus-pedido");
+        const savedOrder = (() => {
+          for (const storageName of ["localStorage", "sessionStorage"]) {
+            try { const raw = window[storageName].getItem("olympikus-pedido"); if (raw) return raw; } catch {}
+          }
+          return null;
+        })();
         const order = savedOrder ? JSON.parse(savedOrder) : null;
         const trackingCode = order && typeof order.codigoRastreio === "string"
           ? order.codigoRastreio.trim()

@@ -3,11 +3,12 @@
   const nextStep = script && script.dataset.next;
   if (nextStep !== "delivery" && nextStep !== "tracking") return;
 
-  let order;
-  try {
-    order = JSON.parse(sessionStorage.getItem("olympikus-pedido") || "null");
-  } catch {
-    return;
+  let order = null;
+  for (const storageName of ["localStorage", "sessionStorage"]) {
+    try {
+      const raw = window[storageName].getItem("olympikus-pedido");
+      if (raw) { order = JSON.parse(raw); break; }
+    } catch {}
   }
   if (!order || order.status !== "paid" || !order.transactionId) return;
 

@@ -52,12 +52,12 @@
             return;
           }
 
-          let order;
-          try {
-            order = JSON.parse(sessionStorage.getItem("olympikus-pedido") || "null");
-          } catch {
-            fail("Não foi possível recuperar os dados deste pedido neste navegador.");
-            return;
+          let order = null;
+          for (const storageName of ["localStorage", "sessionStorage"]) {
+            try {
+              const raw = window[storageName].getItem("olympikus-pedido");
+              if (raw) { order = JSON.parse(raw); break; }
+            } catch {}
           }
           if (!order || order.transactionId !== transactionId) {
             fail("Este pedido não corresponde ao pagamento salvo nesta sessão.");
@@ -81,15 +81,66 @@
           }
 
           order.status = "paid";
-          try { sessionStorage.setItem("olympikus-pedido", JSON.stringify(order)); } catch { /* The payment was confirmed on the server. */ }
-          title.textContent = "Pagamento confirmado!";
-          message.textContent = "Seu pedido foi confirmado. Você será encaminhado para as próximas etapas.";
+          try { sessionStorage.setItem("olympikus-pedido", JSON.stringify(order)); } catch {}
+          try { localStorage.setItem("olympikus-pedido", JSON.stringify({ ...order, persistedAt: Date.now() })); } catch {}
+          title.textContent = "Compra confirmada com sucesso!";
+          message.textContent = "Seu pedido foi aprovado e registrado com sucesso.\n\nAntes da etapa final, voc? poder? adicionar Nota Fiscal e Entrega Priorit?ria.\n\nDepois de concluir essas etapas, voc? receber? o c?digo de rastreio para acompanhar seu pedido.";
           reference.textContent = `Pedido ${order.numero || transactionId}`;
           reference.hidden = false;
+          const motionStyle = document.createElement("style");
+          motionStyle.textContent = [
+            "body { transition: opacity 420ms ease, transform 420ms ease; }",
+            "main { position:relative; overflow:hidden; border-color:#d6e6f5; box-shadow:0 26px 76px #17324d22; transition:opacity 420ms ease, transform 420ms ease, box-shadow 420ms ease; }",
+            "body.payment-confirmed main { box-shadow:0 28px 84px #17324d2b; }",
+            "body.payment-confirmed #confirmation-icon { animation: confirmation-pop 520ms cubic-bezier(.2,.8,.2,1) both; }",
+            "body.payment-confirmed #page-title, body.payment-confirmed #page-message { animation: confirmation-enter 420ms ease both; }",
+            "body.payment-confirmed #page-message { white-space:pre-line; margin-left:auto; margin-right:auto; max-width:410px; }",
+            ".post-payment-progress { display:grid; gap:12px; width:min(100%,380px); margin:26px auto 0; padding:16px 18px; border:1px solid #e1ebf5; border-radius:16px; background:linear-gradient(135deg,#f8fbff,#eef6fd); }",
+            ".post-payment-label { color:#40536a; font-size:14px; font-weight:650; line-height:1.45; }",
+            ".post-payment-row { display:flex; align-items:center; gap:12px; }",
+            ".post-payment-spinner { width:22px; height:22px; flex:0 0 22px; border:3px solid #dbe5ef; border-top-color:#1769aa; border-radius:50%; animation: confirmation-spin 750ms linear infinite; }",
+            ".post-payment-track { height:6px; flex:1; overflow:hidden; border-radius:999px; background:#dce8f3; }",
+            ".post-payment-fill { width:0; height:100%; border-radius:inherit; background:linear-gradient(90deg,#1769aa,#58a4df); animation: confirmation-progress 3s linear forwards; }",
+            "body.payment-leaving { opacity:0; transform:translateY(-6px); }",
+            "body.payment-leaving main { opacity:0; transform:translateY(-8px) scale(.99); }",
+            "@keyframes confirmation-spin { to { transform:rotate(360deg); } }",
+            "@keyframes confirmation-pop { 0% { transform:scale(.75); opacity:0; } 100% { transform:scale(1); opacity:1; } }",
+            "@keyframes confirmation-enter { from { transform:translateY(8px); opacity:0; } to { transform:translateY(0); opacity:1; } }",
+            "@keyframes confirmation-progress { to { width:100%; } }",
+            "@media (prefers-reduced-motion:reduce) { body, main, body.payment-confirmed #confirmation-icon, body.payment-confirmed #page-title, body.payment-confirmed #page-message, .post-payment-spinner, .post-payment-fill { animation:none; transition:none; } .post-payment-fill { width:100%; } }"
+          ].join("");
+          document.head.appendChild(motionStyle);
+          const loading = document.createElement("div");
+          loading.className = "post-payment-progress";
+          loading.setAttribute("role", "status");
+          loading.setAttribute("aria-live", "polite");
+          const loadingLabel = document.createElement("span");
+          loadingLabel.className = "post-payment-label";
+          loadingLabel.textContent = "Preparando as pr?ximas op??es para voc?...";
+          const progressRow = document.createElement("div");
+          progressRow.className = "post-payment-row";
+          const spinner = document.createElement("span");
+          spinner.className = "post-payment-spinner";
+          spinner.setAttribute("aria-hidden", "true");
+          const track = document.createElement("span");
+          track.className = "post-payment-track";
+          track.setAttribute("aria-hidden", "true");
+          const fill = document.createElement("span");
+          fill.className = "post-payment-fill";
+          track.appendChild(fill);
+          progressRow.appendChild(spinner);
+          progressRow.appendChild(track);
+          loading.appendChild(loadingLabel);
+          loading.appendChild(progressRow);
+          message.insertAdjacentElement("afterend", loading);
+          document.body.classList.add("payment-confirmed");
           const next = new URLSearchParams({ order: transactionId });
           button.href = `/upsells/nf/?${next}`;
           button.hidden = false;
-          window.setTimeout(() => window.location.assign(button.href), 1800);
+          window.setTimeout(() => {
+            document.body.classList.add("payment-leaving");
+            window.setTimeout(() => window.location.assign(button.href), 420);
+          }, 2580);
         }
 
         confirm();

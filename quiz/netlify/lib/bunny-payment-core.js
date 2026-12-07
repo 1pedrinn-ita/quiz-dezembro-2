@@ -253,6 +253,7 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
       if (!entry) return jsonResponse(404, { error: "Pagamento não encontrado." });
       return jsonResponse(200, {
         id: transactionId,
+        order_id: entry.data.order_id,
         status: entry.data.status,
         order_status: entry.data.order_status,
       });

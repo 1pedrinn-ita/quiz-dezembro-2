@@ -461,6 +461,7 @@ test("payment status is read from the webhook-updated Blobs record", async () =>
   });
   assert.equal(pending.statusCode, 200);
   assert.equal(JSON.parse(pending.body).status, "PENDING");
+  assert.equal(typeof JSON.parse(pending.body).order_id, "string");
 
   await h.handlers.receiveWebhook(post({
     event: "transaction.paid",
@@ -476,6 +477,7 @@ test("payment status is read from the webhook-updated Blobs record", async () =>
   assert.equal(paid.statusCode, 200);
   assert.equal(JSON.parse(paid.body).status, "PAID");
   assert.equal(JSON.parse(paid.body).order_status, "paid");
+  assert.equal(typeof JSON.parse(paid.body).order_id, "string");
 });
 
 test("payment status requires a valid transaction identifier", async () => {
