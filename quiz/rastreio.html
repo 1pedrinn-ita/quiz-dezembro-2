@@ -38,7 +38,7 @@
   <body>
     <main>
       <h1>Rastreamento</h1>
-      <p id="tracking-status" role="status">Carregando o codigo do pedido...</p>
+      <p id="tracking-status" role="status">Carregando o código do pedido...</p>
       <code id="tracking-code" hidden></code>
     </main>
     <script>
@@ -58,19 +58,19 @@
           : "";
 
         if (trackingCode) {
-          statusElement.textContent = "Codigo do pedido:";
+          statusElement.textContent = "Código do pedido:";
           codeElement.textContent = trackingCode;
           codeElement.hidden = false;
           sessionStorage.removeItem("olympikus-order-id");
         } else {
-          statusElement.textContent = "Codigo do pedido nao encontrado nesta sessao.";
+          statusElement.textContent = "Código do pedido não encontrado nesta sessão.";
         }
       } catch (error) {
         console.error(
           "[Tracking] Failed to read saved order.",
           error && typeof error.name === "string" ? error.name : "Error",
         );
-        statusElement.textContent = "Nao foi possivel ler o pedido salvo nesta sessao.";
+        statusElement.textContent = "Não foi possível ler o pedido salvo nesta sessão.";
       }
     </script>
   </body>

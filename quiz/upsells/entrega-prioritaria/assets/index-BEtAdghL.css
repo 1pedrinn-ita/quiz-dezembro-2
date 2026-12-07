@@ -93,3 +93,6 @@ button.bg-primary:hover, .bg-primary:hover, button.bg-brand-blue:hover, .bg-bran
 .fixed.bottom-0 > .max-w-lg { max-width: 450px; }
 button.bg-brand-red { background-color: #f36b21; background-image: none; color: #2a1013; border: 0; border-radius: 12px; font-weight: 700; box-shadow: 0 8px 18px rgba(243, 107, 33, .24); }
 button.bg-brand-red:hover { background-color: #e85f17; background-image: none; filter: brightness(1.02); }
+/* Contraste do link "Voltar" no cabeçalho laranja */
+#root header:first-of-type > button { color: #2a1013; font-weight: 700; }
+#root header:first-of-type > button:hover, #root header:first-of-type > button:focus-visible { color: #2a1013; text-decoration: underline; text-underline-offset: 4px; }

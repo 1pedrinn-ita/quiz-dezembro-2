@@ -84,7 +84,7 @@
           try { sessionStorage.setItem("olympikus-pedido", JSON.stringify(order)); } catch {}
           try { localStorage.setItem("olympikus-pedido", JSON.stringify({ ...order, persistedAt: Date.now() })); } catch {}
           title.textContent = "Compra confirmada com sucesso!";
-          message.textContent = "Seu pedido foi aprovado e registrado com sucesso.\n\nAntes da etapa final, voc? poder? adicionar Nota Fiscal e Entrega Priorit?ria.\n\nDepois de concluir essas etapas, voc? receber? o c?digo de rastreio para acompanhar seu pedido.";
+          message.textContent = "Seu pedido foi aprovado e registrado com sucesso.\n\nAntes da etapa final, você poderá adicionar Nota Fiscal e Entrega Prioritária.\n\nDepois de concluir essas etapas, você receberá o código de rastreio para acompanhar seu pedido.";
           reference.textContent = `Pedido ${order.numero || transactionId}`;
           reference.hidden = false;
           const motionStyle = document.createElement("style");
@@ -116,7 +116,7 @@
           loading.setAttribute("aria-live", "polite");
           const loadingLabel = document.createElement("span");
           loadingLabel.className = "post-payment-label";
-          loadingLabel.textContent = "Preparando as pr?ximas op??es para voc?...";
+          loadingLabel.textContent = "Preparando as próximas opções para você...";
           const progressRow = document.createElement("div");
           progressRow.className = "post-payment-row";
           const spinner = document.createElement("span");

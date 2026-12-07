@@ -17,7 +17,7 @@
     #upsell-pix-dialog::backdrop { background:#101820b8; backdrop-filter:blur(3px); }
     #upsell-pix-dialog .pix-shell { padding:24px; font:15px/1.45 system-ui,sans-serif; }
     #upsell-pix-dialog .pix-head { display:flex; align-items:center; justify-content:space-between; gap:16px; }
-    #upsell-pix-dialog h2 { margin:0; font-size:22px; }
+    #upsell-pix-dialog h2 { margin:0; color:#182230; font:800 22px/1.25 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; letter-spacing:0; text-transform:none; }
     #upsell-pix-dialog button { font:inherit; cursor:pointer; }
     #upsell-pix-dialog .pix-close { border:0; background:transparent; color:#455366; font-size:26px; line-height:1; }
     #upsell-pix-dialog .pix-amount { margin:18px 0; color:#142a42; font-size:24px; font-weight:800; text-align:center; }
@@ -30,6 +30,12 @@
     #upsell-pix-dialog .pix-pending { margin-bottom:6px; font-weight:800; }
     #upsell-pix-dialog .pix-return { width:100%; min-height:48px; border:0; border-radius:10px; background:#c62828; color:#fff; font-weight:800; }
     #upsell-pix-dialog [hidden] { display:none !important; }
+    #upsell-pix-dialog[data-view=checking] [data-pix-payment], #upsell-pix-dialog[data-view=blocked] [data-pix-payment], #upsell-pix-dialog[data-view=blocked] .pix-state { display:none; }
+    #upsell-pix-dialog .pix-blocked { display:none; margin:22px 0 20px; text-align:center; }
+    #upsell-pix-dialog[data-view=blocked] .pix-blocked { display:block; }
+    #upsell-pix-dialog .pix-blocked-icon { display:grid; width:64px; height:64px; margin:0 auto 14px; place-items:center; border-radius:50%; background:#fff4d8; color:#9a5b00; }
+    #upsell-pix-dialog .pix-blocked-title { margin:0 0 8px; color:#182230; font-size:18px; font-weight:800; }
+    #upsell-pix-dialog .pix-blocked-text { margin:0; color:#455366; }
   `;
   document.head.appendChild(styles);
 
@@ -40,14 +46,20 @@
   shell.className = "pix-shell";
   shell.innerHTML = `
     <div class="pix-head"><h2 id="upsell-pix-title">Pagamento PIX</h2><button class="pix-close" type="button" aria-label="Fechar">×</button></div>
-    <div class="pix-amount" data-pix-amount></div>
-    <div class="pix-qr" data-pix-qr aria-label="QR Code PIX"></div>
-    <textarea class="pix-code" data-pix-code readonly aria-label="Código PIX copia e cola"></textarea>
-    <button class="pix-copy" type="button" data-pix-copy>Copiar código</button>
+    <div class="pix-blocked" data-pix-blocked role="alert">
+      <div class="pix-blocked-icon" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+      <p class="pix-blocked-title">Compra principal não concluída</p>
+      <p class="pix-blocked-text">Esta etapa só é liberada depois que o pagamento do seu pedido principal for confirmado. Finalize a compra principal para continuar.</p>
+    </div>
+    <div class="pix-amount" data-pix-amount data-pix-payment></div>
+    <div class="pix-qr" data-pix-qr data-pix-payment aria-label="QR Code PIX"></div>
+    <textarea class="pix-code" data-pix-code data-pix-payment readonly aria-label="Código PIX copia e cola"></textarea>
+    <button class="pix-copy" type="button" data-pix-copy data-pix-payment>Copiar código</button>
     <div class="pix-state" data-pix-state role="status" aria-live="polite"><div class="pix-pending" data-pix-pending>Compra ainda não concluída</div><span data-pix-status>Gerando PIX...</span></div>
     <button class="pix-return" type="button" data-pix-return>Voltar para finalizar compra</button>
   `;
   dialog.appendChild(shell);
+  dialog.dataset.view = "checking";
   document.body.appendChild(dialog);
 
   const amountNode = dialog.querySelector("[data-pix-amount]");
@@ -126,7 +138,7 @@
     let saved = false;
     try { getStorage("localStorage").setItem(stateKey(activeOffer), JSON.stringify(persisted)); saved = true; } catch {}
     try { getStorage("sessionStorage").setItem(stateKey(activeOffer), JSON.stringify(persisted)); saved = true; } catch {}
-    if (!saved) statusNode.textContent = "N?o foi poss?vel salvar o estado do PIX.";
+    if (!saved) statusNode.textContent = "Não foi possível salvar o estado do PIX.";
     return saved;
   }
 
@@ -145,6 +157,7 @@
   }
 
   function showTransaction(transaction) {
+    dialog.dataset.view = "payment";
     codeNode.value = transaction.pix;
     amountNode.textContent = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(transaction.value);
     qrNode.replaceChildren();
@@ -242,8 +255,9 @@
     if (!offers.has(offer)) return;
     activeOffer = offer;
     const sequence = ++openingSequence;
+    dialog.dataset.view = "checking";
     stateNode.dataset.paid = "false";
-    pendingNode.textContent = "Compra ainda n?o conclu?da";
+    pendingNode.textContent = "Compra ainda não concluída";
     statusNode.textContent = "Verificando o pedido...";
     codeNode.value = "";
     amountNode.textContent = "";
@@ -252,7 +266,8 @@
     const order = await getOrder();
     if (sequence !== openingSequence || !dialog.open) return;
     if (!order) {
-      statusNode.textContent = "N?o foi poss?vel recuperar um pedido pago.";
+      dialog.dataset.view = "blocked";
+      statusNode.textContent = "Não foi possível recuperar um pedido pago.";
       return;
     }
     activeOrder = order;
