@@ -4,179 +4,33 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <meta name="theme-color" content="#135b9e">
+    <meta name="theme-color" content="#cc1528">
     <title>Acompanhamento do Pedido</title>
     <style>
       :root {
         color-scheme: light;
         font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        color: #172033;
-        background: #f3f6fa;
+        color: #2a1013;
+        background: #faf6f5;
         font-synthesis: none;
         text-rendering: optimizeLegibility;
       }
 
       * { box-sizing: border-box; }
 
-      body {
-        min-height: 100vh;
-        margin: 0;
-        padding: 32px 18px;
-        display: grid;
-        place-items: center;
-      }
-
-      main {
-        width: min(100%, 620px);
-        padding: clamp(24px, 6vw, 42px);
-        border: 1px solid #e0e8f0;
-        border-radius: 24px;
-        background: #fff;
-        box-shadow: 0 20px 60px #19314d12;
-      }
-
-      .eyebrow {
-        margin: 0 0 22px;
-        color: #52708e;
-        font-size: 12px;
-        font-weight: 800;
-        letter-spacing: .12em;
-        text-align: center;
-        text-transform: uppercase;
-      }
-
-      .confirmation-icon {
-        width: 68px;
-        height: 68px;
-        margin: 0 auto 18px;
-        display: grid;
-        place-items: center;
-        border: 1px solid #bfe7ce;
-        border-radius: 50%;
-        background: #eaf8ef;
-        color: #21834a;
-        font-size: 34px;
-        font-weight: 800;
-      }
-
-      h1 {
-        margin: 0;
-        color: #135b9e;
-        font-size: clamp(26px, 6vw, 34px);
-        line-height: 1.2;
-        text-align: center;
-      }
-
-      .intro {
-        max-width: 470px;
-        margin: 14px auto 28px;
-        color: #526174;
-        font-size: 16px;
-        line-height: 1.65;
-        text-align: center;
-      }
-
-      .timeline {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .step {
-        position: relative;
-        min-height: 78px;
-        display: grid;
-        grid-template-columns: 48px minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 14px;
-      }
-
-      .step:not(:last-child)::after {
-        position: absolute;
-        top: calc(50% + 21px);
-        bottom: calc(-50% + 21px);
-        left: 23px;
-        width: 2px;
-        background: #dce5ee;
-        content: "";
-      }
-
-      .step-icon {
-        z-index: 1;
-        width: 48px;
-        height: 48px;
-        display: grid;
-        place-items: center;
-        border: 1px solid #e0e8f0;
-        border-radius: 15px;
-        background: #f7f9fc;
-        font-size: 22px;
-      }
-
-      .step[data-state="done"] .step-icon {
-        border-color: #bfe7ce;
-        background: #eaf8ef;
-      }
-
-      .step[data-state="active"] .step-icon {
-        border-color: #c8dff3;
-        background: #eef6fd;
-      }
-
-      .step-title {
-        margin: 0;
-        color: #26364a;
-        font-size: 15px;
-        font-weight: 750;
-        line-height: 1.4;
-      }
-
-      .step-state {
-        color: #758398;
-        font-size: 12px;
-        font-weight: 700;
-        text-align: right;
-        white-space: nowrap;
-      }
-
-      .step[data-state="done"] .step-state { color: #21834a; }
-      .step[data-state="active"] .step-state { color: #135b9e; }
-
-      .notice {
-        margin: 26px 0 0;
-        padding: 16px 18px;
-        border: 1px solid #dceaf6;
-        border-radius: 16px;
-        background: #f4f9fd;
-        color: #435a70;
-        font-size: 14px;
-        line-height: 1.6;
-        text-align: center;
-      }
-
-      @media (max-width: 420px) {
-        body { padding: 18px 12px; }
-        main { border-radius: 20px; }
-        .step { grid-template-columns: 44px minmax(0, 1fr); gap: 12px; }
-        .step-icon { width: 44px; height: 44px; }
-        .step:not(:last-child)::after { left: 21px; }
-        .step-state { grid-column: 2; margin-top: -18px; text-align: left; }
-      }
-    </style>
-    <style>
-      :root { background: #f3f6fa; }
+      [hidden] { display: none !important; }
 
       body {
         min-width: 320px;
         min-height: 100vh;
-        padding: 0;
+        margin: 0;
         display: flex;
-        align-items: stretch;
         flex-direction: column;
       }
 
+      /* Header */
       .site-header {
-        background: #123b61;
+        background: linear-gradient(110deg, #3a1117 0%, #6e1320 22%, #a8141f 48%, #cc1528 68%, #e8501e 88%, #f7941d 100%);
         color: #fff;
       }
 
@@ -188,27 +42,30 @@
 
       .header-inner {
         min-height: 82px;
+        padding: 14px 0;
         display: flex;
         align-items: center;
-        gap: 18px;
+        justify-content: center;
+        flex-direction: column;
+        gap: 8px;
+        text-align: center;
       }
 
       .brand-mark {
-        width: 118px;
-        height: 54px;
+        width: 170px;
+        height: 85px;
         flex: 0 0 auto;
-        display: grid;
-        place-items: center;
-        overflow: hidden;
-        border: 1px solid #ffffff24;
-        border-radius: 12px;
-        background: #0c2d4b;
+        display: flex;
+        align-items: center;
+        justify-content: center;
       }
 
       .brand-mark img {
         display: block;
-        width: 100%;
-        height: 100%;
+        width: auto;
+        height: auto;
+        max-width: 100%;
+        max-height: 100%;
         object-fit: contain;
       }
 
@@ -219,56 +76,59 @@
         font-weight: 700;
       }
 
+      /* Main */
       main {
         width: min(100% - 32px, 720px);
         margin: 0 auto;
         padding: clamp(36px, 7vw, 68px) 0 54px;
         flex: 1;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
-        box-shadow: none;
       }
 
-      .intro { margin: 0 auto 30px; text-align: center; }
+      .intro {
+        margin: 0 auto 30px;
+        text-align: center;
+      }
 
       .intro h1 {
         margin: 0;
-        color: #153d62;
+        color: #a3101f;
         font-size: clamp(28px, 6vw, 38px);
         font-weight: 780;
         letter-spacing: -.035em;
         line-height: 1.16;
+        text-wrap: balance;
       }
 
       .intro p {
         max-width: 480px;
         margin: 14px auto 0;
-        color: #5b6b7d;
+        color: #6b5754;
         font-size: 16px;
         line-height: 1.6;
+        text-wrap: balance;
       }
 
       .card {
-        border: 1px solid #e1e8f0;
+        border: 1px solid #efe4e1;
         border-radius: 20px;
         background: #fff;
-        box-shadow: 0 16px 42px #1a365014;
+        box-shadow: 0 16px 42px #2a101314;
       }
-
-      .lookup-card { padding: clamp(22px, 5vw, 32px); }
 
       .lookup-card h2,
       .result-card h2 {
         margin: 0;
-        color: #1b3249;
+        color: #2a1013;
         font-size: 18px;
         font-weight: 750;
       }
 
+      /* Lookup form */
+      .lookup-card { padding: clamp(22px, 5vw, 32px); }
+
       .lookup-card > p {
         margin: 8px 0 22px;
-        color: #66778a;
+        color: #7a6764;
         font-size: 14px;
         line-height: 1.55;
       }
@@ -283,7 +143,7 @@
       .field { min-width: 0; display: grid; gap: 8px; }
 
       .field label {
-        color: #33495f;
+        color: #4a3532;
         font-size: 13px;
         font-weight: 700;
       }
@@ -292,20 +152,21 @@
         width: 100%;
         min-height: 50px;
         padding: 0 14px;
-        border: 1px solid #cbd6e2;
+        border: 1px solid #e2d3cf;
         border-radius: 11px;
         outline: none;
         background: #fff;
-        color: #17283b;
+        color: #2a1013;
         font: inherit;
-        font-size: 15px;
+        /* 16px or more keeps iOS Safari from zooming in when the field is focused. */
+        font-size: 16px;
       }
 
-      .field input::placeholder { color: #91a0b0; }
+      .field input::placeholder { color: #a8958f; }
 
       .field input:focus {
-        border-color: #3478b5;
-        box-shadow: 0 0 0 4px #3478b51c;
+        border-color: #e8501e;
+        box-shadow: 0 0 0 4px #e8501e1f;
       }
 
       .lookup-form button {
@@ -313,33 +174,31 @@
         padding: 0 22px;
         border: 0;
         border-radius: 11px;
-        background: #1769a8;
+        background: linear-gradient(120deg, #f7941d 0%, #f05a22 40%, #cc1528 100%);
         color: #fff;
         cursor: pointer;
         font: inherit;
         font-size: 14px;
         font-weight: 750;
-        transition: background-color 140ms ease, transform 140ms ease;
+        transition: transform 140ms ease;
       }
 
-      .lookup-form button:hover { background: #12598f; }
+      .lookup-form button:hover { background: linear-gradient(120deg, #e07b0c 0%, #d9461a 40%, #a3101f 100%); }
       .lookup-form button:active { transform: translateY(1px); }
-      .lookup-form button:focus-visible { outline: 3px solid #91c8f2; outline-offset: 3px; }
+      .lookup-form button:focus-visible { outline: 3px solid #f7941d; outline-offset: 3px; }
 
       .form-message {
         margin: 12px 0 0;
-        color: #a33a32;
+        color: #a3101f;
         font-size: 13px;
         line-height: 1.5;
       }
 
+      /* Result */
       .result-card {
         margin-top: 22px;
         padding: clamp(22px, 5vw, 32px);
       }
-
-      .result-card[hidden],
-      [hidden] { display: none !important; }
 
       .result-heading {
         display: flex;
@@ -347,90 +206,109 @@
         justify-content: space-between;
         gap: 16px;
         padding-bottom: 20px;
-        border-bottom: 1px solid #e9eef3;
+        border-bottom: 1px solid #f2e9e6;
       }
 
       .result-heading p {
         margin: 7px 0 0;
-        color: #68798b;
+        color: #7a6764;
         font-size: 13px;
       }
 
       .order-reference {
         max-width: 48%;
         overflow-wrap: anywhere;
-        color: #355572;
+        color: #a3101f;
         font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         font-size: 13px;
         font-weight: 650;
         text-align: right;
       }
 
-      .result-card .timeline { margin-top: 22px; }
+      .result-note {
+        margin: 20px 0 0;
+        padding: 14px 16px;
+        border: 1px solid #f6dccf;
+        border-radius: 12px;
+        background: #fff7f2;
+        color: #6b5754;
+        font-size: 13px;
+        line-height: 1.55;
+      }
 
-      .result-card .step {
+      /* Timeline */
+      .timeline {
+        margin: 22px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .step {
+        --icon-size: 42px;
+        position: relative;
         min-height: 72px;
-        grid-template-columns: 42px minmax(0, 1fr) auto;
+        display: grid;
+        grid-template-columns: var(--icon-size) minmax(0, 1fr) auto;
+        align-items: center;
         gap: 13px;
       }
 
-      .result-card .step:not(:last-child)::after {
-        top: calc(50% + 18px);
-        bottom: calc(-50% + 18px);
-        left: 20px;
+      .step:not(:last-child)::after {
+        position: absolute;
+        top: calc(50% + var(--icon-size) / 2);
+        bottom: calc(-50% + var(--icon-size) / 2);
+        left: calc(var(--icon-size) / 2 - 1px);
+        width: 2px;
+        background: #eadfdc;
+        content: "";
       }
 
-      .result-card .step-icon {
-        width: 42px;
-        height: 42px;
+      .step-icon {
+        z-index: 1;
+        width: var(--icon-size);
+        height: var(--icon-size);
+        display: grid;
+        place-items: center;
+        border: 1px solid #efe4e1;
         border-radius: 50%;
-        color: #8392a1;
+        background: #fbf8f7;
+        color: #a8958f;
         font-size: 17px;
       }
 
-      .result-card .step[data-state="done"] .step-icon {
+      .step[data-state="done"] .step-icon {
         border-color: #b7e3c8;
         background: #eaf7ef;
         color: #21834a;
       }
 
-      .result-card .step[data-state="active"] .step-icon {
-        border-color: #bcd8ee;
-        background: #edf6fd;
-        color: #1769a8;
+      .step[data-state="active"] .step-icon {
+        border-color: #f9cdb0;
+        background: #fff3ea;
+        color: #d2401a;
       }
 
       .step-label {
-        color: #34495e;
+        color: #4a3532;
         font-size: 14px;
         font-weight: 680;
         line-height: 1.4;
       }
 
       .step-status {
-        color: #718196;
+        color: #8a7773;
         font-size: 12px;
         font-weight: 700;
         text-align: right;
         white-space: nowrap;
       }
 
-      .result-card .step[data-state="done"] .step-status { color: #21834a; }
-      .result-card .step[data-state="active"] .step-status { color: #1769a8; }
+      .step[data-state="done"] .step-status { color: #21834a; }
+      .step[data-state="active"] .step-status { color: #d2401a; }
 
-      .result-note {
-        margin: 20px 0 0;
-        padding: 14px 16px;
-        border: 1px solid #dceaf5;
-        border-radius: 12px;
-        background: #f4f9fd;
-        color: #52677c;
-        font-size: 13px;
-        line-height: 1.55;
-      }
-
+      /* Footer */
       .site-footer {
-        border-top: 1px solid #e2e8ef;
+        border-top: 1px solid #efe4e1;
         background: #fff;
       }
 
@@ -445,7 +323,7 @@
 
       .footer-label {
         margin: 0;
-        color: #728196;
+        color: #8a7773;
         font-size: 12px;
         font-weight: 650;
       }
@@ -461,28 +339,39 @@
       }
 
       .footer-items li {
-        color: #52677c;
+        color: #6b5754;
         font-size: 12px;
         font-weight: 650;
       }
 
+      /* Phones */
       @media (max-width: 560px) {
         .header-inner,
         .footer-inner { width: min(100% - 28px, 1080px); }
-        .header-inner { min-height: 72px; gap: 12px; }
-        .brand-mark { width: 94px; height: 46px; }
+        .header-inner { min-height: 72px; gap: 6px; }
+        .brand-mark { width: 136px; height: 68px; }
         .header-title { font-size: 14px; }
         main { width: min(100% - 28px, 720px); padding-top: 42px; }
         .lookup-form { grid-template-columns: 1fr; }
         .lookup-form button { width: 100%; }
         .result-heading { flex-direction: column; gap: 10px; }
         .order-reference { max-width: 100%; text-align: left; }
-        .result-card .step { grid-template-columns: 40px minmax(0, 1fr); gap: 11px; }
-        .result-card .step-icon { width: 40px; height: 40px; }
-        .result-card .step:not(:last-child)::after { left: 19px; }
-        .result-card .step-status { grid-column: 2; margin-top: -15px; text-align: left; }
+        .step { --icon-size: 40px; gap: 11px; }
         .footer-inner { align-items: flex-start; flex-direction: column; gap: 12px; }
         .footer-items { justify-content: flex-start; gap: 10px 18px; }
+      }
+
+      /* Very narrow phones: status moves under the step name. */
+      @media (max-width: 359px) {
+        .step {
+          grid-template-columns: var(--icon-size) minmax(0, 1fr);
+          grid-template-areas: "icon label" "icon status";
+          align-content: center;
+          row-gap: 2px;
+        }
+        .step-icon { grid-area: icon; align-self: center; }
+        .step-label { grid-area: label; align-self: end; }
+        .step-status { grid-area: status; align-self: start; text-align: left; }
       }
 
       @media (prefers-reduced-motion: reduce) {
@@ -558,8 +447,28 @@
           </li>
           <li class="step" data-state="upcoming">
             <span class="step-icon" aria-hidden="true">○</span>
-            <span class="step-label">Envio</span>
+            <span class="step-label">Pedido embalado</span>
             <span class="step-status">Próxima etapa</span>
+          </li>
+          <li class="step" data-state="upcoming">
+            <span class="step-icon" aria-hidden="true">○</span>
+            <span class="step-label">Enviado para a transportadora</span>
+            <span class="step-status">Aguardando</span>
+          </li>
+          <li class="step" data-state="upcoming">
+            <span class="step-icon" aria-hidden="true">○</span>
+            <span class="step-label">Em trânsito</span>
+            <span class="step-status">Aguardando</span>
+          </li>
+          <li class="step" data-state="upcoming">
+            <span class="step-icon" aria-hidden="true">○</span>
+            <span class="step-label">Saiu para entrega</span>
+            <span class="step-status">Aguardando</span>
+          </li>
+          <li class="step" data-state="upcoming">
+            <span class="step-icon" aria-hidden="true">○</span>
+            <span class="step-label">Pedido entregue</span>
+            <span class="step-status">Aguardando</span>
           </li>
         </ol>
 
