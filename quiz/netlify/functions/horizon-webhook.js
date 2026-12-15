@@ -1,4 +1,4 @@
-const { createPaymentHandlers, createPaymentStoreGetter } = require("../lib/bunny-payment-core");
+const { createPaymentHandlers, createPaymentStoreGetter } = require("../lib/horizon-payment-core");
 
 const getPaymentStore = createPaymentStoreGetter({
   getStore: async (options) => {

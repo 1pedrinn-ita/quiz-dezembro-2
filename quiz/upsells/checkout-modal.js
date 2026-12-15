@@ -1,5 +1,5 @@
 (() => {
-  const endpoint = "/.netlify/functions/bunny-cashin";
+  const endpoint = "/.netlify/functions/horizon-cashin";
   const offers = new Set(["nf", "delivery"]);
   const storagePrefix = "upsell-pix:";
   const orderStorageKey = "olympikus-pedido";
@@ -25,6 +25,7 @@
     #upsell-pix-dialog canvas { max-width:100%; height:auto; }
     #upsell-pix-dialog .pix-code { width:100%; min-height:88px; margin-top:14px; padding:12px; resize:vertical; border:1px solid #cbd5df; border-radius:10px; font:12px/1.4 ui-monospace,monospace; }
     #upsell-pix-dialog .pix-copy { width:100%; min-height:48px; margin-top:10px; border:0; border-radius:10px; background:#155b98; color:#fff; font-weight:800; }
+    #upsell-pix-dialog .pix-receipt { width:100%; min-height:44px; margin-top:10px; border:2px solid #155b98; border-radius:10px; background:#fff; color:#155b98; font-weight:800; }
     #upsell-pix-dialog .pix-state { margin:16px 0; padding:12px; border-radius:10px; background:#fff4d8; color:#503b0b; }
     #upsell-pix-dialog .pix-state[data-paid=true] { background:#e5f6eb; color:#185c31; }
     #upsell-pix-dialog .pix-pending { margin-bottom:6px; font-weight:800; }
@@ -69,6 +70,7 @@
     <div class="pix-qr" data-pix-qr data-pix-payment aria-label="QR Code PIX"></div>
     <textarea class="pix-code" data-pix-code data-pix-payment readonly aria-label="Código PIX copia e cola"></textarea>
     <button class="pix-copy" type="button" data-pix-copy data-pix-payment>Copiar código</button>
+    <button class="pix-receipt" type="button" data-pix-receipt data-pix-payment>Já paguei — enviar comprovante</button>
     <div class="pix-state" data-pix-state role="status" aria-live="polite"><div class="pix-pending" data-pix-pending>Compra ainda não concluída</div><span data-pix-status>Gerando PIX...</span></div>
     <button class="pix-return" type="button" data-pix-return>Voltar para finalizar compra</button>
     <div class="pix-confirmed" data-pix-confirmed role="status" aria-live="assertive">
@@ -93,6 +95,8 @@
   const closeButton = dialog.querySelector(".pix-close");
   const returnButton = dialog.querySelector("[data-pix-return]");
   const copyButton = dialog.querySelector("[data-pix-copy]");
+  const receiptButton = dialog.querySelector("[data-pix-receipt]");
+  let currentTransactionId = "";
 
   function getStorage(name) {
     try { return window[name]; } catch { return null; }
@@ -180,6 +184,8 @@
 
   function showTransaction(transaction) {
     dialog.dataset.view = "payment";
+    currentTransactionId = typeof transaction.transactionId === "string" ? transaction.transactionId : "";
+    receiptButton.hidden = !currentTransactionId;
     codeNode.value = transaction.pix;
     amountNode.textContent = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(transaction.value);
     qrNode.replaceChildren();
@@ -255,6 +261,8 @@
         body: JSON.stringify({
           nome: activeOrder.nome,
           cpf: String(activeOrder.cpf || "").replace(/\D/g, ""),
+          email: String(activeOrder.email || "").trim(),
+          telefone: String(activeOrder.telefone || "").replace(/\D/g, ""),
           device: /android/i.test(navigator.userAgent) ? "android" : /iphone|ipad|ipod/i.test(navigator.userAgent) ? "ios" : "web",
           upsell: activeOffer,
           orderId: activeOrder.orderId,
@@ -307,6 +315,9 @@
 
   closeButton.addEventListener("click", () => { openingSequence += 1; dialog.close(); });
   returnButton.addEventListener("click", () => { openingSequence += 1; dialog.close(); });
+  receiptButton.addEventListener("click", () => {
+    if (currentTransactionId && window.openReceiptUpload) window.openReceiptUpload(currentTransactionId);
+  });
   copyButton.addEventListener("click", async () => {
     if (!codeNode.value) return;
     try {

@@ -1,4 +1,4 @@
-const { createPaymentStoreGetter } = require("../lib/bunny-payment-core");
+const { createPaymentStoreGetter } = require("../lib/horizon-payment-core");
 const { createTrackingHandlers } = require("../lib/tracking-core");
 
 const getPaymentStore = createPaymentStoreGetter({

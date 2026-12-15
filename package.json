@@ -1,8 +1,5 @@
 {
   "private": true,
-  "scripts": {
-    "test:payments": "node --test quiz/tests/bunny-payment.test.cjs"
-  },
   "engines": {
     "node": ">=18"
   },
