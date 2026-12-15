@@ -513,16 +513,16 @@ function createPaymentHandlers({ getStore, fetchImpl = fetch, env = process.env 
     }
 
     if (!upstream.ok) {
-      const code = upstream.data && upstream.data.error && upstream.data.error.code;
-      console.error("[Horizon] API recusou a criação da transação.", upstream.status, code || "");
+      const upstreamError = upstream.data && upstream.data.error ? upstream.data.error : {};
+      const code = typeof upstreamError.code === "string" ? upstreamError.code : "";
+      const message = typeof upstreamError.message === "string" ? upstreamError.message.slice(0, 300) : "";
+      console.error("[Horizon] API recusou a criação da transação.", upstream.status, code, message);
+      // A Horizon respondeu com erro: a cobrança não foi criada, então libera uma nova tentativa.
       let released = false;
-      if (upstream.status >= 400 && upstream.status < 500) {
-        // Erro 4xx: a cobrança não foi criada, então libera uma nova tentativa.
-        try {
-          await store.delete(attemptKey);
-          released = true;
-        } catch {}
-      }
+      try {
+        await store.delete(attemptKey);
+        released = true;
+      } catch {}
       if (!released) {
         await updatePaymentAttempt(store, attemptKey, attempt, { status: "REJECTED", upstream_status: upstream.status });
       }
