@@ -38,7 +38,7 @@ function normalizeCep(value) {
   const digits = value.replace(/\D/g, "");
   return digits.length === 8
     ? { valid: true, value: digits }
-    : { valid: false, value: null };
+    : { valid: true, value: null }; // CEP opcional: incompleto conta como não informado
 }
 
 async function readEntry(store, key) {
